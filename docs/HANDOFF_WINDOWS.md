@@ -1,5 +1,7 @@
 # Handoff: continue on Windows (written 2026-10-31, from the Ubuntu session)
 
+> **Decision 2026-11-11: the 8x4 template has been approved and is the die size we continue with. The 6x4 variant is not pursued** (branch `submit/6x4-nola-40mhz` stays on GitHub only as a record: with the fenced 6s6a placement it passed the local flow and precheck at about 24.8 ns, but it is not the chosen chip).
+
 Read this first. The Ubuntu machine and the Windows PC share one disk: this repository is `C:\Data\protocol_emulator` on Windows and `/media/rishadd/OS/Data/protocol_emulator` on Ubuntu. Challenge deadline 2027-01-18; the user's own targets: RTL freeze 2026-12-13, chip ready 2026-12-30.
 
 ## 1. Rules from the user (keep following them)

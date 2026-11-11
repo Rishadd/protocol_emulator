@@ -4,6 +4,8 @@ Architecture v1.0 | proposal 2026-09-26, updated to the built chip 2026-10-31 | 
 
 ## 0. Implementation status (2026-10-31)
 
+> **Decision 2026-11-11: the 8x4 template has been approved and is the die size we continue with. The 6x4 variant is not pursued** (branch `submit/6x4-nola-40mhz` stays on GitHub only as a record: with the fenced 6s6a placement it passed the local flow and precheck at about 24.8 ns, but it is not the chosen chip).
+
 > **How to read this document.** §0 to §4 and the §3 diagram describe what is built. **§5 to §14 are the original design proposal (2026-09/10)** kept for the reasoning;
 > where they disagree with the source, the source wins. For how the code works now read [CODE_GUIDE.md](CODE_GUIDE.md); for results [TEST_RESULTS.md](TEST_RESULTS.md),
 > [HANDOFF_WINDOWS.md](HANDOFF_WINDOWS.md) and `../memory.md`.

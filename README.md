@@ -6,6 +6,8 @@ WS2812, PS/2 and SWD are firmware, not RTL.
 
 ## Status (2026-10-31)
 
+**Decision 2026-11-11: the 8x4 template has been approved and is the die size we continue with. The 6x4 variant is not pursued** (branch `submit/6x4-nola-40mhz` stays on GitHub only as a record: with the fenced 6s6a placement it passed the local flow and precheck at about 24.8 ns, but it is not the chosen chip).
+
 | | |
 |---|---|
 | Chip (`main`) | two identical engines (31 opcodes 0-30, opcode 31 is the trap word; 8 x 32-bit registers, ALU, CRC unit, line coder, incl. REGION and TSTAMP / trigger line) fetching from **one shared 512-word x 32 2-port SRAM macro** (`imem_shared.v`, a window per engine set by `REGION`), pin manager (ownership, remap, open-drain, input select, HOLD, IRQ, debug views), SPI management link (frame v1 and v2 with CRC-16), optional on-chip logic analyser (`-DLA`, not in the current layout) |

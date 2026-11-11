@@ -1,5 +1,7 @@
 # Project memory: the Protocol Emulator chip, from the first line of code to today (2026-10-20)
 
+**Decision 2026-11-11: the 8x4 template has been approved and is the die size we continue with. The 6x4 variant is not pursued** (branch `submit/6x4-nola-40mhz` stays on GitHub only as a record: with the fenced 6s6a placement it passed the local flow and precheck at about 24.8 ns, but it is not the chosen chip).
+
 **Who this is for.** Someone who has never seen this project. Part A explains it in plain words; Parts B and C give the history in date order with every test, error, fix and decision; Parts D to F are look-up tables (documents, tests, numbers, open work). Technical readers can skip the plain-language bits, non-technical readers can skip the technical details in the "Technical" lines: each entry is written so the first sentences make sense on their own.
 **Nothing was thrown away.** The previous, unordered version of this file (every old note, word for word) is kept as [docs/MEMORY_RAW_LOG_until_2026-10-20.md](docs/MEMORY_RAW_LOG_until_2026-10-20.md). Newer facts than the dates in it are only here.
 **Other entry points:** [docs/README.md](docs/README.md) (map of all documents), [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md) (every test number), [docs/TODO.md](docs/TODO.md) (checklist), [reproduce/README.md](reproduce/README.md) (how to repeat every result), [docs/USER_GUIDE.md](docs/USER_GUIDE.md) (guide for chip users, still a draft).
