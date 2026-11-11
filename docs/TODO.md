@@ -1,5 +1,7 @@
 # To-do (working list, started 2026-10-20; reviewed 2026-10-31)
 
+**Decision 2026-11-12: the chip to submit is the 8x4 version with the logic analyser at 40 MHz (`submit/8x4-la-40mhz`).** Done 2026-11-12: regression at 40 MHz (harness `PROTO_FCLK`), RTL lint cleanup (0 warnings, same netlist), 10BASE-T transmit (E1 to E4), hardware test plan, formal proofs re-run and extended (9 proofs, 63/63 planted bugs), automatic RTL mutation tool `host/rtl_mutate.py`. Open: mutation campaign results, hardware bring-up (H0 to H4 in [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md)), user guide (simplify), Ethernet receive / Manchester mode (RTL), more formal proofs (delay counter, loop counter, PC, line coder, logic-analyser unit).
+
 **Decision 2026-11-11: the 8x4 template has been approved and is the die size we continue with. The 6x4 variant is not pursued** (branch `submit/6x4-nola-40mhz` stays on GitHub only as a record: with the fenced 6s6a placement it passed the local flow and precheck at about 24.8 ns, but it is not the chosen chip).
 
 Status 2026-10-31: `main` now contains the shared-memory chip, frame v2 and the logic analyser RTL (merge of `clean/v1`); full regression 70/70 on 2026-10-30/31; the cocotb/gate-level test was retargeted to the shared-memory chip (commit 639663b) to fix the GitHub `gl_test` failure. Items below that mention branch `shared/on-v2` as pending are therefore merged; the GitHub Actions result of the new commit has still to be read on the Actions page.

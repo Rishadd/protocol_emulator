@@ -234,6 +234,7 @@ def run_sim(tb, name, files, plus, rise=1):
         args.append(f"+{k}={fn}")
     log = os.path.join(d, "log.txt")
     args += [f"+{k}={v}" for k, v in plus.items()] + [f"+OUT={log}"]
+    args.append(f"+HALFNS={0.5e9 / float(os.environ.get('PROTO_FCLK', '50e6')):g}")
     r = subprocess.run(["vvp", "-n", compile_tb(tb, rise), *args], capture_output=True, text=True)
     if r.returncode or "ERROR" in r.stdout:
         raise RuntimeError(f"{name}: simulation failed\n{r.stdout}{r.stderr}")

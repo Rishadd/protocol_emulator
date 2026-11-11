@@ -33,3 +33,14 @@ The memory macro is replaced by `sram2p_free.v` (arbitrary read data), the envir
 `imem_shared` exports the macro's write strobes and addresses (`m_wa m_wb m_aa m_ab`) for these properties: Yosys does not resolve hierarchical references into a submodule.
 Run on Linux: `bash formal/run_formal_linux.sh` (sby, yosys, yices, boolector from the Nix profile); mutants: `python3 formal/formal_mutants.py imem_shared region_go`
 (13 planted bugs, 13 caught). Total: 6 proofs.
+
+## Small blocks (added 2026-11-12)
+
+| Proof | Statement | Planted bugs caught |
+|---|---|---|
+| `delay_counter.sby` | a load of d >= 1 makes `busy` high for exactly d clocks with `last` in the final one, a load of 0 starts nothing, idle stays idle, a new load replaces the count at once | 4/4 |
+| `loop_counter.sby` | the DJNZ counter loads, counts down by one only on `dec`, holds otherwise and saturates at 0 (never wraps) | 3/3 |
+| `pc_reg.sby` | `next_pc` is exactly the value the PC takes at the coming edge; priority reset > jump > advance > hold (default build; the shared-memory variant is covered by the SHARED_IMEM simulations) | 4/4 |
+
+All nine proofs pass on the RTL of 2026-11-12 (`bash formal/run_formal_linux.sh`), 63 of 63 planted bugs are caught (52 of the original six proofs, 7 + 4 of the new ones, run in three batches with `python3 formal/formal_mutants.py [proof ...]`). Needs `sby`, `yices`, `boolector`:
+`nix profile add nixpkgs#sby nixpkgs#yices nixpkgs#boolector` (the Nix profile of this WSL did not have them until 2026-11-12). Note: `formal_mutants.py` matches source text exactly; a source edit that changes such a line (as the lint cleanup did) makes the entry invalid and it must be updated.

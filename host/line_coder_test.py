@@ -24,8 +24,9 @@ import usb_ls as U
 if os.name == "nt" and os.path.isdir(r"C:\iverilog\bin"):
     os.environ["PATH"] += os.pathsep + r"C:\iverilog\bin"
 BUILD = os.path.join(ROOT, "build", "line_coder")
-CLK = 20.0
-P_LS = 0x2155                                   # 33 + 85/256 clocks = 666.64 ns
+FCLK = float(os.environ.get("PROTO_FCLK", "50e6"))
+CLK = 1e9 / FCLK                                # ns per clock (20 at 50 MHz)
+P_LS = round(666.6667 / CLK * 256)               # 0x2155 = 33 + 85/256 clocks = 666.64 ns at 50 MHz, 0x1AAB at 40 MHz
 OP_CFG, OP_PERIOD, OP_TXB, OP_TXE, OP_RXCTL, OP_RESET = range(6)
 checks = fails = 0
 fast_fail = False
@@ -76,6 +77,9 @@ def simulate(vvp, name, cmds, stim=None, bper=None, tail=2000):
         args.append(f"+STIM={sf}")
     if bper is not None:
         args.append(f"+BPER={bper:x}")
+    elif FCLK != 50e6:
+        args.append(f"+BPER={P_LS:x}")        # the receiver B starts at 0x2155 (the 50 MHz value) unless told otherwise
+    args.append(f"+HALFNS={CLK / 2:g}")
     r = subprocess.run(["vvp", "-n", vvp] + args, capture_output=True, text=True)
     if r.returncode or "ERROR" in r.stdout:
         raise RuntimeError(r.stdout + r.stderr)
@@ -168,18 +172,18 @@ def run_all(vvp):
     tx_test(vvp, "tx_stuff_before_eop", [b"\xFC", b"\x03\x7E\xFC", b"\xFF\xFF\xFC"])
     tx_test(vvp, "tx_rx_fast_B", [U.data_packet("DATA1", bytes(rng.randrange(256) for _ in range(8)))], bper=int(P_LS * 0.985))
     tx_test(vvp, "tx_rx_slow_B", [U.data_packet("DATA1", bytes(rng.randrange(256) for _ in range(8)))], bper=int(P_LS * 1.015))
-    tx_test(vvp, "tx_period_32", [U.data_packet("DATA0", b"\x12\x34")], period=0x2000)  # 32 clocks per bit
+    tx_test(vvp, "tx_period_32", [U.data_packet("DATA0", b"\x12\x34")], period=(round(P_LS / 256) - 1) << 8)  # 32 clocks per bit at 50 MHz (26 at 40 MHz): a whole-clock period 4 % / 2.5 % short of the nominal one
     for k in range(10):
         pk = [bytes(rng.randrange(256) for _ in range(rng.randrange(1, 13))) for _ in range(rng.randrange(1, 4))]
         tx_test(vvp, f"tx_rand{k}", pk, bper=int(P_LS * rng.uniform(0.985, 1.015)))
     # bare EOP (a low-speed keep-alive) and underrun
-    sim = simulate(vvp, "tx_keepalive", [f"c {OP_CFG} {cfg_word():x}", f"c {OP_TXE} 0", "w 400"], tail=400)
+    sim = simulate(vvp, "tx_keepalive", [f"c {OP_CFG} {cfg_word():x}", f"c {OP_PERIOD} {P_LS:x}", f"c {OP_TXE} 0", "w 400"], tail=400)
     syms = [(dp, dm) for _, dp, dm in sim["L"]]
     check(syms[:4] == [(0, 1), (0, 0), (0, 1), (0, 1)] or syms[:3] == [(0, 1), (0, 0), (0, 1)], f"keep-alive waveform {syms}")
     se0 = [t for t, dp, dm in sim["L"] if (dp, dm) == (0, 0)]
     j2 = [t for t, dp, dm in sim["L"] if t > se0[0] and (dp, dm) == (0, 1)]
     check(abs((j2[0] - se0[0]) - 2 * U.T_BIT) <= 1.5 * CLK, f"keep-alive SE0 lasts {j2[0] - se0[0]} ns")
-    sim = simulate(vvp, "tx_underrun", [f"c {OP_CFG} {cfg_word():x}", f"c {OP_TXB} 80", f"c {OP_TXB} 2d", "w 800", "r"], tail=200)
+    sim = simulate(vvp, "tx_underrun", [f"c {OP_CFG} {cfg_word():x}", f"c {OP_PERIOD} {P_LS:x}", f"c {OP_TXB} 80", f"c {OP_TXB} 2d", "w 800", "r"], tail=200)
     check(sim["S"] and sim["S"][0][1] >> 20 & 1 == 1, f"underrun flag {sim['S']}")
 
     print("--- receiver")

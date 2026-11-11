@@ -13,9 +13,11 @@ response with host/usb_ls.py.
 
 All times are in system clocks (20 ns); one low-speed bit is 33.33 clocks.
 """
+import os
+
 import usb_ls as U
 
-CLK_NS = 20.0
+CLK_NS = 1e9 / float(os.environ.get("PROTO_FCLK", "50e6"))       # one system clock in ns (20 at 50 MHz)
 SYM = {(0, 1): "J", (1, 0): "K", (0, 0): "0", (1, 1): "1"}
 
 

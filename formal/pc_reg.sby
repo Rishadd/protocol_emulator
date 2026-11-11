@@ -1,0 +1,14 @@
+[options]
+mode prove
+
+[engines]
+abc pdr
+
+[script]
+read -formal pc_reg.v
+read -formal pc_reg_props.sv
+prep -top pc_reg_props
+
+[files]
+../src/pc_reg.v
+pc_reg_props.sv

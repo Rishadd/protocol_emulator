@@ -23,7 +23,7 @@ from fw_layout import org, place
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.abspath("..")
 BUILD = os.path.join(ROOT, "build", "workload")
-F_CLK = 50_000_000
+F_CLK = int(float(os.environ.get("PROTO_FCLK", "50e6")))       # chip clock in Hz: sets cycles per bit (434 at 115200 baud and 50 MHz, 347 at 40 MHz)
 if os.name == "nt" and os.path.isdir(r"C:\iverilog\bin"):
     os.environ["PATH"] += os.pathsep + r"C:\iverilog\bin"
 

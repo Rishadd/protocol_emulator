@@ -443,7 +443,7 @@ class SimLink:
             name += "_" + os.path.basename(os.path.normpath(self.src))
         self.vvp = os.path.join(ROOT, "build", "host", name + ".vvp")
         self._build(rebuild)
-        self.p = subprocess.Popen(["vvp", "-n", self.vvp], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
+        self.p = subprocess.Popen(["vvp", "-n", self.vvp] + ([f"+HALFNS={0.5e9 / float(os.environ['PROTO_FCLK']):g}"] if os.environ.get("PROTO_FCLK") else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
                                   cwd=ROOT)
         self._cmd(f"T {int(half_ns)} {int(cs_ns)}")
 

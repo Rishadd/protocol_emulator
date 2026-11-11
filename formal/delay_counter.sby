@@ -1,0 +1,14 @@
+[options]
+mode prove
+
+[engines]
+abc pdr
+
+[script]
+read -formal delay_counter.v
+read -formal delay_counter_props.sv
+prep -top delay_counter_props
+
+[files]
+../src/delay_counter.v
+delay_counter_props.sv

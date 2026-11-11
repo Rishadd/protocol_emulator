@@ -61,3 +61,20 @@ targets (a UART baud, an I2C speed) are met by choosing a different clock count.
 Quote **two** numbers: the signoff clock at the slow corner (whatever the layout reaches, 43 to 50 MHz) and a recommended operating clock. 40 MHz is a good
 operating clock for this design: it has margin on every layout we have built, and it makes I2C 1 MHz, CAN 1 Mbit/s, WS2812 and 10BASE-T come out as whole numbers
 of clocks.
+
+## 7. Measured at 40 MHz (2026-11-12): the regression with a real 40 MHz clock
+
+The chosen promise for the 8x4 chip with the logic analyser is **40 MHz**. `PROTO_FCLK=40e6 python host/regress.py` runs the regression with a 25 ns clock: the
+chip-level testbenches take the half period from `+HALFNS`, the firmware generators (`host/*_prog.py`) and the decoders follow `F_CLK` / `NS_PER_CLK` from `host/proto_lib.py`.
+Without the variable everything is exactly the 50 MHz behaviour (the generated firmware is word for word the same; checked with a hash before and after).
+
+What 40 MHz needed, all in host-side files (no RTL change):
+- **USB low speed.** The line coder's reset value for the bit period is 0x2155 = 33.33 clocks, the 50 MHz number. At 40 MHz the USB line would run at 1.2 Mbit/s and no host would accept it.
+  The USB firmware now writes `LINE PERIOD` (0x1AAB = 26.67 clocks) at start-up when the clock is not 50 MHz (`usb_prog.py`, 2 words more); USB enumeration then passes on the RTL (45/45 checks, 18/18 mutants).
+- **Firmware tables** that count clocks per microsecond or per bit now follow the clock: WS2812 pulse widths, 1-Wire slots, PS/2 timings, I2C delays, Modbus and UART clocks per bit
+  (115200 baud = 347 clocks per bit at 40 MHz, 0.06 % off; 434 at 50 MHz).
+- **Suites that start the simulator themselves** (I2C, line coder, host bridge) did not pass the clock to the testbench and so simulated 50 MHz while checking 40 MHz numbers; they now do.
+  An earlier, partial 40 MHz run on 2026-11-12 therefore proved less than it seemed; the results in `results/regression_2026-11-12_40mhz/` are from the corrected harness.
+- Suites that only count clocks (SPI engine tests, management-link stress, instruction-level differential tests) are independent of the clock by construction.
+- The 10BASE-T transmit firmware needs 40 MHz (a half bit is exactly 2 clocks) and sets its own clock in `host/eth_test.py`.
+- The management SPI link needs SCLK phases of at least 8 system clocks: at 40 MHz SCLK must stay at or below 2.5 MHz.

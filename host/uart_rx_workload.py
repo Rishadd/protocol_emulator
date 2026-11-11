@@ -115,6 +115,8 @@ def main():
     # F11: the committed hex must be exactly what the generator produces
     if os.environ.get("FW_ORG"):
         print("committed uart_rx_prog.hex == generator output: skipped (FW_ORG relocates the generator output)")
+    elif uw.F_CLK != 50_000_000:
+        print("committed uart_rx_prog.hex == generator output: skipped (the committed file is for 50 MHz; its header names the clock)")
     else:
         gen = os.path.join(BUILD, "gen_115200.hex")
         rxp.write_hex(gen, 432, 115200)

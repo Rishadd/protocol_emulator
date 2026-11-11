@@ -1,0 +1,14 @@
+[options]
+mode prove
+
+[engines]
+abc pdr
+
+[script]
+read -formal loop_counter.v
+read -formal loop_counter_props.sv
+prep -top loop_counter_props
+
+[files]
+../src/loop_counter.v
+loop_counter_props.sv

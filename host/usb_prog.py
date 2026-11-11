@@ -21,7 +21,12 @@ Host <-> engine FIFOs (32-bit words, depth 4):
                       kind 0 = packet:  words 1..3 = the N bytes, 4 per word, first byte in the low byte of word 1
                       kind 1 = set the device address to word0[31:24]  (words 1..3 ignored); header 0x01_aa_00_00 | ...
 """
+import os
+
 import asm as A
+
+FCLK = float(os.environ.get("PROTO_FCLK", "50e6"))       # chip clock in Hz (the regression sets PROTO_FCLK=40e6)
+LS_PERIOD = round(666.6667 * FCLK / 1e9 * 256)             # low-speed bit time in clocks * 256: 0x2155 at 50 MHz (the line coder's reset value), 0x1AAB at 40 MHz
 
 PID_SETUP, PID_IN, PID_OUT, PID_ACK, PID_NAK, PID_DATA0, PID_DATA1 = 0x2D, 0x69, 0xE1, 0xD2, 0x5A, 0xC3, 0x4B
 RESIDUE = 0x4FFE                      # CRC unit value (CRC-16/USB, after the final XOR) over SETUP data + its CRC = 0xB001 ^ 0xFFFF
@@ -53,6 +58,8 @@ def build():
     a.LDI(0, 0x8005); a.CRC("POLY", 0)
     a.LDI(0, 0xFFFF); a.CRC("INIT", 0); a.CRC("XOR", 0)
     a.LDI(0, 0x6F);   a.CRC("FMT", 0)
+    if LS_PERIOD != 0x2155:                       # the reset value is the 50 MHz one: at any other clock the bit period has to be programmed
+        a.LDI(0, LS_PERIOD); a.LINE("PERIOD", 0)
 
     a.label("main")
     a.LDI(0, 3); a.LINE("RXCTL", 0)               # receiver on, flags cleared

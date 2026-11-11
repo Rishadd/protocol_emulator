@@ -1,5 +1,7 @@
 # Challenge check against the rules (state of 2026-10-18)
 
+> **Update 2026-11-12 (the table below is the 2026-10-18 state and is stale where it conflicts with this note).** Die: **8x4 tiles approved** (the rules page had said 6x4 with 8x4 under discussion). Chip: shared 512x32 memory, two engines, logic analyser, 31 opcodes, management frame v2 (CRC-16); promised clock **40 MHz** (slow-corner critical path about 20.2 ns). GitHub `gds` (flow, precheck, gate-level) green on the 8x4 + analyser branch. **10BASE-T transmit is built and tested** (`host/eth10.py`, `eth_prog.py`, `eth_test.py`; receive is not). Formal: nine unbounded SymbiYosys proofs (pin manager, FIFO, management link, engine, shared memory, OP_REGION, delay counter, loop counter, PC), 63 of 63 planted bugs caught. RTL lint: 33 warnings reduced to 0 with a byte-identical synthesized netlist. FPGA: still only UART on hardware; plan in [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md). Repository public. Details: [HANDOFF_WINDOWS.md](HANDOFF_WINDOWS.md), [TODO.md](TODO.md).
+
 Checked against [../Challenge_general_instructions.md](../Challenge_general_instructions.md). Status words: **met**, **partly**, **not yet**.
 Evidence is in this repository ([TEST_RESULTS.md](TEST_RESULTS.md)); nothing was measured on silicon.
 
