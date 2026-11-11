@@ -71,7 +71,7 @@ module tb_chip_proto;
     reg [8*256-1:0] p0f, p1f, h0f, h1f, sf, outf;
     reg [31:0] htx0 [0:8191];
     reg [31:0] htx1 [0:8191];
-    reg [31:0] img0 [0:255];
+    reg [31:0] img0 [0:511];                         // engine 0's image may use the whole 512-word shared memory (e.g. the 10BASE-T firmware)
     reg [31:0] img1 [0:255];
     integer n0 = 0, n1 = 0, sent0 = 0, sent1 = 0, dur = 1000000, half = 200, fd, k, e, p, nimg;
     integer cyc = 0, frames = 0, retries = 0;
@@ -113,9 +113,9 @@ module tb_chip_proto;
 
     task image_len(input integer eng, output integer len);
         begin
-            len = 256;
+            len = eng ? 256 : 512;
             while (len > 1 && (eng ? img1[len - 1] : img0[len - 1]) === W_HALT) len = len - 1;
-            if (len < 256) len = len + 1;                         // the program plus one HALT word behind it
+            if (len < (eng ? 256 : 512)) len = len + 1;                         // the program plus one HALT word behind it
         end
     endtask
 
@@ -157,7 +157,8 @@ module tb_chip_proto;
         if ($value$plusargs("OWN1=%h", k)) own1 = k[7:0];
         if ($value$plusargs("OLOC=%h", k)) oloc = k;
         if ($value$plusargs("ILOC=%h", k)) iloc = k;
-        for (k = 0; k < 256; k = k + 1) begin img0[k] = W_HALT; img1[k] = W_HALT; end
+        for (k = 0; k < 512; k = k + 1) img0[k] = W_HALT;
+        for (k = 0; k < 256; k = k + 1) img1[k] = W_HALT;
         if (has0) $readmemh(p0f, img0);
         if (has1) $readmemh(p1f, img1);
 

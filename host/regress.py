@@ -40,6 +40,7 @@ A = [
     ("mgmt_duplex_stress", [PY, "host/mgmt_duplex_stress.py"], {}, dict(final=r"PASS", ignore_bad=True)),
     ("chip_host_demo", [PY, "host/chip_host_demo.py", "--quiet"], {}, dict(final=r"all checks passed")),
     ("ws2812_test", [PY, "host/ws2812_test.py"], {}),
+    ("eth_test", [PY, "host/eth_test.py"], {}),                  # 10BASE-T transmit firmware on the full chip at 40 MHz (sets its own clock; shared memory)
     ("ps2_test", [PY, "host/ps2_test.py", "run", "mutants", "rtl"], {}),
     ("swd_test", [PY, "host/swd_test.py"], {}),
     ("line_coder_test", [PY, "host/line_coder_test.py"], {}),
