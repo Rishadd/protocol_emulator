@@ -202,7 +202,7 @@ module mgmt (
     wire hit_cnt  = id_win && (addr[4:2] == 3'd4);
     wire hit_idr  = id_win && (addr[4:2] <= 3'd4);                              // readable ID-window registers
     wire tx_ok    = is_v2 ? ~tx_full[eng]  : ~status_snap[2 + eng];            // v1: flow control from the STATUS the host saw
-    wire rx_ok    = is_v2 ? ~rx_empty[eng] :  status_snap[eng];
+    wire rx_ok    = is_v2 ? ~rx_empty[eng] :  status_snap[{2'b00, eng}];
 
     wire [7:0] status = {1'b1, err, eng_run[1], eng_run[0], tx_full[1], tx_full[0],
                          ~rx_empty[1], ~rx_empty[0]};
@@ -213,7 +213,7 @@ module mgmt (
     wire [15:0] ra       = is_v2 ? addr2 : c_addr;
     wire        r_eng_ok = (ra[15:12] == 4'h1) || (ra[15:12] == 4'h2);
     wire        r_eng    = ra[13];
-    wire        r_rx_ok  = is_v2 ? ~rx_empty[r_eng] : status_snap[r_eng];
+    wire        r_rx_ok  = is_v2 ? ~rx_empty[r_eng] : status_snap[{2'b00, r_eng}];
     wire [8:0]  pc_e     = r_eng ? pc1 : pc0;
     wire [31:0] rx_e     = r_eng ? rx_data1 : rx_data0;
     reg  [31:0] rd_id;

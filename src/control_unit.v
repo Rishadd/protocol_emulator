@@ -99,7 +99,9 @@ module control_unit (
     wire [2:0]  crc_cop  = operand[26:24];
     wire [2:0]  line_lop = operand[26:24];
     wire sub_ok = (opcode == `OP_ALU)  ? (alu_func <= `ALU_LAST_LEGAL) :
+                  /* verilator lint_off CMPCONST */
                   (opcode == `OP_RGET) ? (rg_src   <= `RG_FIFO) :
+                  /* verilator lint_on CMPCONST */
                   (opcode == `OP_RPUT) ? (rp_dst   <= `RP_TRIG) :
                   (opcode == `OP_CRC)  ? (crc_cop  <= `CRC_BYTE) :
                   (opcode == `OP_LINE) ? (line_lop <= `LN_RESET) : 1'b1;

@@ -54,7 +54,9 @@ module engine_top #(
 `else
     localparam PC_W = 8;
 `endif
-    wire        core_rst_n = rst_n & run;
+    /* verilator lint_off SYNCASYNCNET */
+    wire        core_rst_n = rst_n & run;       // used as an asynchronous reset by most flops and as a synchronous one by the PC in shared mode (intended)
+    /* verilator lint_on SYNCASYNCNET */
     wire [31:0] instr;
     wire        pc_advance, pc_jump;
     wire [8:0]  jump_addr;
@@ -83,7 +85,9 @@ module engine_top #(
     wire        pin_wr, pin_wr_val, dir_wr, dir_wr_val;
     wire [2:0]  pin_wr_idx, dir_wr_idx;
     wire [7:0]  pin_in_sync;
-    wire [2:0]  cfg_out_pin, cfg_in_pin;
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire [2:0]  cfg_out_pin, cfg_in_pin;     // cfg_out_pin is an output of this module that nothing inside reads
+    /* verilator lint_on UNUSEDSIGNAL */
     wire        cfg_osr_msb, cfg_isr_msb;
 
     // Held engine (core_rst_n=0): pc is already 0 but, with the synchronous instruction read, instr
@@ -204,7 +208,9 @@ module engine_top #(
         .rst_n      (core_rst_n),
         .load       (dc_load),
         .load_value (dc_load_value),
-        .busy       (),
+        /* verilator lint_off PINCONNECTEMPTY */
+        .busy       (),                // busy is not needed here
+        /* verilator lint_on PINCONNECTEMPTY */
         .last       (dc_last)
     );
 
@@ -266,7 +272,9 @@ module engine_top #(
         .shift_in   (isr_shift),
         .in_bit     (pin_in_sync[cfg_in_pin]),
         .data       (isr_data),
+        /* verilator lint_off PINCONNECTEMPTY */
         .out_bit    ()
+        /* verilator lint_on PINCONNECTEMPTY */
     );
 
     pin_block pins (

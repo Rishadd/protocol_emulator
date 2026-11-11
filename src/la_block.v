@@ -127,7 +127,8 @@ module la_block (
         .A_BM({32{1'b1}}),
         .A_BIST_CLK(1'b0), .A_BIST_EN(1'b0), .A_BIST_MEN(1'b0), .A_BIST_WEN(1'b0), .A_BIST_REN(1'b0), .A_BIST_ADDR(9'd0),
         .A_BIST_DIN(32'd0), .A_BIST_BM(32'd0),
-        .B_CLK(clk), .B_MEN(1'b0), .B_WEN(1'b0), .B_REN(1'b0), .B_ADDR(9'd0), .B_DIN(32'd0), .B_DLY(1'b1), .B_DOUT(),
+        .B_CLK(clk), .B_MEN(1'b0), .B_WEN(1'b0), .B_REN(1'b0), .B_ADDR(9'd0), .B_DIN(32'd0), .B_DLY(1'b1),
+        /* verilator lint_off PINCONNECTEMPTY */ .B_DOUT(), /* verilator lint_on PINCONNECTEMPTY */
         .B_BM({32{1'b1}}),
         .B_BIST_CLK(1'b0), .B_BIST_EN(1'b0), .B_BIST_MEN(1'b0), .B_BIST_WEN(1'b0), .B_BIST_REN(1'b0), .B_BIST_ADDR(9'd0),
         .B_BIST_DIN(32'd0), .B_BIST_BM(32'd0));

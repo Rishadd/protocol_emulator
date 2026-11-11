@@ -43,7 +43,9 @@ module tt_um_protocol_emulator (
     wire        mgmt_err;
     wire [5:0]  pin_wa, pin_ra;
     wire [31:0] pin_wd, pin_rd;
-    wire        pin_hit, pin_ok, pin_we, hold, trig_en, irq;
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire        pin_hit, pin_ok, pin_we, hold, trig_en, irq;     // irq is not used at this level
+    /* verilator lint_on UNUSEDSIGNAL */
     wire [2:0]  view_sel;
     wire [5:0]  view;
     wire [6:0]  uo_hi;
@@ -105,7 +107,9 @@ module tt_um_protocol_emulator (
         .uio_in(uio_in), .ui_hi(ui_in[7:3]), .uio_oe(uio_oe), .uio_out(uio_out), .uo_hi(uo_hi), .view(view),
         .irq_src({mgmt_err, fault, halted, ~rx_empty}), .la_done(la_done),
         .hold(hold), .trig_en(trig_en), .view_sel(view_sel), .irq(irq),
+        /* verilator lint_off PINCONNECTEMPTY */
         .owner(), .od(), .remap(), .oowner(), .oremap(), .isel0_r(), .isel1_r(), .viol(), .misc(), .vsel(), .mask(), .irq_st());
+        /* verilator lint_on PINCONNECTEMPTY */
 
     dbg_view u_dbg (
         .clk(clk), .rst_n(srst_n), .sel(view_sel), .err(mgmt_err), .run(eng_run), .halted(halted), .fault(fault),
@@ -113,13 +117,15 @@ module tt_um_protocol_emulator (
         .active(spi_active), .ui_hi(ui_in[7:3]), .uio_in(uio_in), .la_view(la_view), .view(view));
 
 `ifdef SHARED_IMEM
-    imem_shared u_imem (
+    /* verilator lint_off PINMISSING */
+    imem_shared u_imem (       // m_wa m_wb m_aa m_ab are observation outputs for the formal proofs, left open in the chip
         .clk(clk), .rst_n(srst_n), .run(eng_run),
         .f_addr0(im_addr0), .f_addr1(im_addr1), .f_raw0(instr0), .f_raw1(instr1), .f_oob0(oob0), .f_oob1(oob1),
         .rg_go0(rg_go0), .rg_go1(rg_go1), .rg_val0(rg_val0), .rg_val1(rg_val1),
         .locked0(rg_locked0), .locked1(rg_locked1),
         .iw_wr(imem_we[0]), .iw_addr(imem_waddr), .iw_data(imem_wdata), .iw_ok(imem_ok),
         .ir_rd(imem_rd), .ir_data(ir_data), .ir_valid(ir_valid), .region0(region0), .region1(region1));
+    /* verilator lint_on PINMISSING */
 `endif
 
     engine_top u_eng0 (

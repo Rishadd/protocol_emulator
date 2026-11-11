@@ -22,7 +22,9 @@ module line_coder (
     // command from the control unit
     input  wire        cmd_go,
     input  wire [2:0]  cmd_op,
+    /* verilator lint_off UNUSEDSIGNAL */
     input  wire [31:0] cmd_data,
+    /* verilator lint_on UNUSEDSIGNAL */
     output wire        full,         // an enqueue (TXB / TXE) would not fit: the instruction stalls
     output wire        busy,         // a command from the previous clock is not applied yet
     input  wire        rd_pop,       // RGET LINE executes: the received byte is consumed
@@ -190,7 +192,9 @@ module line_coder (
     reg [7:0] rph, racc;
     reg       psym;                         // previous sampled symbol: 1 = J
     reg [2:0] zc, rones, rbits;
+    /* verilator lint_off UNUSEDSIGNAL */
     reg [7:0] sh, rx_byte;
+    /* verilator lint_on UNUSEDSIGNAL */
     reg       rx_valid, f_eop, f_serr, f_ovr, f_sync;
     reg [2:0] partial;
 

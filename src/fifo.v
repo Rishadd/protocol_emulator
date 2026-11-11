@@ -17,6 +17,7 @@ module fifo #(
 
     reg [WIDTH-1:0] mem [0:DEPTH-1];
     reg [AW-1:0]    wr_ptr, rd_ptr;
+    localparam [AW-1:0] LAST = DEPTH[AW-1:0] - 1'b1;        // last pointer value, AW bits wide
     reg [AW:0]      count;
 
     assign full    = (count == DEPTH);
@@ -35,10 +36,10 @@ module fifo #(
         end else begin
             if (do_wr) begin
                 mem[wr_ptr] <= wr_data;
-                wr_ptr <= (wr_ptr == DEPTH-1) ? {AW{1'b0}} : wr_ptr + 1'b1;
+                wr_ptr <= (wr_ptr == LAST) ? {AW{1'b0}} : wr_ptr + 1'b1;
             end
             if (do_rd)
-                rd_ptr <= (rd_ptr == DEPTH-1) ? {AW{1'b0}} : rd_ptr + 1'b1;
+                rd_ptr <= (rd_ptr == LAST) ? {AW{1'b0}} : rd_ptr + 1'b1;
             case ({do_wr, do_rd})
                 2'b10:   count <= count + 1'b1;
                 2'b01:   count <= count - 1'b1;

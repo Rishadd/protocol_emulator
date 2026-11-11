@@ -48,7 +48,9 @@ module imem_shared (
     output wire [8:0]  m_aa,
     output wire [8:0]  m_ab
 );
+    /* verilator lint_off UNUSEDPARAM */
     localparam [31:0] TRAP = {5'd31, 27'd0};
+    /* verilator lint_on UNUSEDPARAM */
 
     reg [8:0] base0, base1;
     reg [9:0] limit0, limit1;

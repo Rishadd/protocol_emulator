@@ -23,7 +23,9 @@ module dbg_view (
     input  wire       frame_clean,
     input  wire       active,
     input  wire [4:0] ui_hi,         // ui_in[7:3]
-    input  wire [7:0] uio_in,
+    /* verilator lint_off UNUSEDSIGNAL */
+    input  wire [7:0] uio_in,       // bits 7:6 are not shown
+    /* verilator lint_on UNUSEDSIGNAL */
     input  wire [5:0] la_view,       // la_block
     output reg  [5:0] view
 );

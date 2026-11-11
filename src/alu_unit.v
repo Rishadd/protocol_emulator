@@ -71,8 +71,8 @@ module alu_unit (
             4'd3:  other = a & src;
             4'd4:  other = a | src;
             4'd5:  other = a ^ src;
-            4'd6:  begin other = a << sh; if (sh != 5'd0) begin c_oth = a[6'd32 - {1'b0, sh}]; c_upd_oth = 1'b1; end end
-            4'd7:  begin other = a >> sh; if (sh != 5'd0) begin c_oth = a[{1'b0, sh} - 6'd1];  c_upd_oth = 1'b1; end end
+            4'd6:  begin other = a << sh; if (sh != 5'd0) begin c_oth = a[5'd0 - sh]; c_upd_oth = 1'b1; end end
+            4'd7:  begin other = a >> sh; if (sh != 5'd0) begin c_oth = a[sh - 5'd1];  c_upd_oth = 1'b1; end end
             4'd9:  other = a & src;
             4'd10: other = ~src;
             4'd11: other = {31'd0, ^src};
