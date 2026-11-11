@@ -11,11 +11,18 @@ Host -> engine words (TX FIFO):
 Pin: logical pin 0 (push-pull). The end of one word to the start of the next adds about 0.1 us to the last low time, still inside the window.
 """
 import asm as A
+import os
+
+FCLK = float(os.environ.get("PROTO_FCLK", "50e6"))       # chip clock in Hz (the regression sets PROTO_FCLK=40e6)
 
 PIN = 0
-T_HIGH0, T_HIGH1 = 18, 38           # WAIT operands: high time = operand + 2 clocks (20 and 40)
-T_LOW0, T_LOW1 = 38, 18             # low time = operand + 4 clocks (42 and 22)
-LATCH_CLOCKS = 3000                 # 60 us
+def _clk(ns):
+    return int(ns * FCLK / 1e9 + 1e-6)
+
+
+T_HIGH0, T_HIGH1 = _clk(400) - 2, _clk(800) - 2     # WAIT operands: high time = operand + 2 clocks (400 and 800 ns; 18 and 38 at 50 MHz)
+T_LOW0, T_LOW1 = _clk(850) - 4, _clk(450) - 4       # low time = operand + 4 clocks (850 and 450 ns; 38 and 18 at 50 MHz)
+LATCH_CLOCKS = _clk(60_000)                         # 60 us (3000 clocks at 50 MHz)
 
 
 def led_word(g, r, b):
@@ -27,8 +34,8 @@ LATCH_WORD = 1
 
 def ws2812(mut=()):
     """mut: planted bugs for the tests: lsb_first, long_t0h, short_t1h, no_latch, short_latch, no_msb."""
-    h0 = 30 if "long_t0h" in mut else T_HIGH0
-    h1 = 24 if "short_t1h" in mut else T_HIGH1
+    h0 = T_HIGH0 + 12 if "long_t0h" in mut else T_HIGH0
+    h1 = T_HIGH1 - 14 if "short_t1h" in mut else T_HIGH1
     a = A.Asm()
     a.CFG(out_pin=PIN, osr_msb=0 if ("lsb_first" in mut or "no_msb" in mut) else 1)
     a.SETLO(PIN)
@@ -48,7 +55,7 @@ def ws2812(mut=()):
     if "no_latch" not in mut:
         a.label("latch")
         a.SETLO(PIN)
-        a.LDI(1, 1000 if "short_latch" in mut else LATCH_CLOCKS)
+        a.LDI(1, LATCH_CLOCKS // 3 if "short_latch" in mut else LATCH_CLOCKS)
         a.WAITR(1)
         a.JMP("next")
     return a.words()

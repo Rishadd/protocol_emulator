@@ -54,7 +54,9 @@ module tb_combo_chip;
     reg [15:0] mid, base;
     reg [31:0] rd, tmp [0:8191];
 
-    always #10 clk = ~clk;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk = ~clk;
     always @(posedge clk) cyc = cyc + 1;
     always @(sda or scl) if (p_fd) $fdisplay(p_fd, "Q %0d %b%b", $time, sda, scl);
     always @(negedge clk) begin

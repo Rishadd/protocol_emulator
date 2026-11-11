@@ -15,6 +15,9 @@ Run directly to print the program:  python host/i2c_prog.py [--khz 400] [--fclk 
 """
 import argparse
 import math
+import os
+
+FCLK = float(os.environ.get("PROTO_FCLK", "50e6"))       # chip clock in Hz (the regression sets PROTO_FCLK=40e6)
 
 from spi_prog import OP, assemble, write_hex   # same encoder
 
@@ -30,7 +33,7 @@ SPEC = {
 }
 
 
-def delays(khz, f_clk=50e6, margin=2):
+def delays(khz, f_clk=FCLK, margin=2):
     """Clock counts for the program. The SCL low phase is tA+2 clocks; the high phase, measured from
     the line actually going high, is tH+3 plus 1-2 clocks of input synchronizer. Each value has
     `margin` clocks on top of the minimum, and the period is padded up to the nominal frequency plus one
@@ -44,7 +47,7 @@ def delays(khz, f_clk=50e6, margin=2):
                 su_sto=c(s["su_sto"]), buf=c(s["buf"]))
 
 
-def master(khz=400, f_clk=50e6, d=None):
+def master(khz=400, f_clk=FCLK, d=None):
     """d overrides delays() (used by the speed sweep)."""
     d = d or delays(khz, f_clk)
     L = {}                                       # labels, resolved in a second pass
@@ -93,7 +96,7 @@ def transaction(addr, wr=(), rd=0, stop=True, start=True):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--khz", type=int, default=400)
-    ap.add_argument("--fclk", type=float, default=50e6)
+    ap.add_argument("--fclk", type=float, default=FCLK)
     a = ap.parse_args()
     from spi_prog import disasm
     ws = master(a.khz, a.fclk)
@@ -194,7 +197,7 @@ EV_PEC = EV | 0x10
 F_CRC_RST, F_PEC_CHK, F_PEC_SEND = 1 << 13, 1 << 14, 1 << 15
 
 
-def master_pec(khz=400, f_clk=50e6, d=None, cfg=None, mut=()):
+def master_pec(khz=400, f_clk=FCLK, d=None, cfg=None, mut=()):
     """cfg overrides the CRC configuration, mut = firmware mutations for the tests: no_send, no_check, no_rst, no_feed."""
     from asm import Asm
     d = d or delays(khz, f_clk)

@@ -7,7 +7,7 @@ With the environment variable PROTO_CHIP=1 (or run(..., chip=True)) the same tes
 programs loaded and TX/RX words moved only through the management SPI link; `od` then selects the open-drain pad claims and `own` the pads
 claimed by each engine (default: all pads for engine 0, or for engine 1 when it is the only one with a program). Times are relative to the start of the run.
 Decoders are written from the protocol rules only (independent of the firmware):  timeline(), uart_decode().
-1 clock = 20 ns (50 MHz).
+1 clock = 20 ns (50 MHz); PROTO_FCLK=<Hz> changes it.
 """
 import glob
 import os
@@ -23,8 +23,11 @@ if os.name == "nt" and os.path.isdir(r"C:\iverilog\bin"):
     os.environ["PATH"] += os.pathsep + r"C:\iverilog\bin"
 SIM_LIBS = [os.path.join(ROOT, "sim", "ihp_sram", f) for f in
             ("RM_IHPSG13_1P_core_behavioral_bm_bist.v", "RM_IHPSG13_1P_256x32_c2_bm_bist.v")]
-NS_PER_CLK = 20
-F_CLK = 50_000_000
+# the chip clock: 50 MHz by default; PROTO_FCLK=40e6 (Hz) runs the whole regression at another clock (testbenches get +HALFNS, firmware tables follow F_CLK)
+F_CLK = int(float(os.environ.get("PROTO_FCLK", "50e6")))
+NS_PER_CLK = 1e9 / F_CLK
+if NS_PER_CLK == int(NS_PER_CLK):
+    NS_PER_CLK = int(NS_PER_CLK)
 EV = 1 << 26
 
 CHIP = os.environ.get("PROTO_CHIP", "") == "1"
@@ -139,6 +142,7 @@ def run(name, progs=None, htx=None, od=0, ext=0, stim=None, dur_ns=1_000_000, pe
     if chip:
         # the host works through the management SPI link: about 25 us per 56-bit frame, one frame per TX word and per RX word read
         dur_ns += 60_000 * sum(len(w) for w in (htx or {}).values()) + 300_000
+    args.append(f"+HALFNS={NS_PER_CLK / 2:g}")
     args += [f"+OD={od:x}", f"+EXT={ext:x}", f"+PEER={peer}", f"+DUR_NS={int(dur_ns)}", f"+OUT={log}"]
     for e, m in (own or {}).items():
         args.append(f"+OWN{e}={m:x}")

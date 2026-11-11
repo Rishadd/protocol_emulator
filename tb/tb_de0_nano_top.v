@@ -16,7 +16,9 @@ module tb_de0_nano_top;
         .clk_50M(clk), .reset_n(reset_n), .start_n(start_n),
         .bt_rx_pin(bt_rx_pin), .bt_tx_pin(bt_tx_pin), .led(led));
 
-    always #10 clk = ~clk;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk = ~clk;
     task tick; begin @(posedge clk); #1; end endtask
 
     // message taken from the DUT so the tb never duplicates the string

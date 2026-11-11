@@ -48,7 +48,9 @@ module tb_i2c_chip;
     reg [31:0] rd;
     reg        want_rx = 0;
 
-    always #10 clk = ~clk;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk = ~clk;
     always @(posedge clk) cyc = cyc + 1;
     always @(sda or scl) if (fd) $fdisplay(fd, "P %0d %b%b", $time, sda, scl);
     always @(negedge clk) begin

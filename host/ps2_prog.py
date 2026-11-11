@@ -13,9 +13,12 @@ Timing windows (IBM PS/2 interface, Adam Chapweske's "PS/2 Mouse/Keyboard Protoc
 falling edge and hold 5..25 us after the rising edge.
 """
 import asm as A
+import os
+
+FCLK = float(os.environ.get("PROTO_FCLK", "50e6"))       # chip clock in Hz (the regression sets PROTO_FCLK=40e6)
 
 CLK, DATA = 0, 1
-US = 50                                    # clocks per microsecond at 50 MHz
+US = round(FCLK / 1e6)                     # clocks per microsecond (50 at 50 MHz)
 
 
 def ps2_device(mut=()):

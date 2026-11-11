@@ -7,9 +7,10 @@ the engine's CRC unit (the CRC-15 here is the bit-serial shift register of the s
   wave(bits, bit_ns, ...)   -> stimulus events for tb_proto
   sample_pad(tl, ...)       -> wire bits and edge-grid errors from a pad timeline
 """
+import os
 import random
 
-NS_PER_CLK = 20
+NS_PER_CLK = 1e9 / float(os.environ.get("PROTO_FCLK", "50e6"))    # PROTO_FCLK=<Hz> as in proto_lib
 
 
 def crc15(bits):

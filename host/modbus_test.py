@@ -30,7 +30,7 @@ def payload(rnd, n):
     return [rnd.randrange(256) for _ in range(n)]
 
 
-def tx_case(name, payloads, cpb=434, prog=None, expect="pass"):
+def tx_case(name, payloads, cpb=mp.CPB, prog=None, expect="pass"):
     htx, exp = [], []
     for p in payloads:
         htx += [len(p)] + [(0xA5A5A500 | b) ^ (0x5A5A5A00 if i & 1 else 0) for i, b in enumerate(p)]   # junk above the byte
@@ -93,7 +93,7 @@ def rx_expected(frames):
     return out
 
 
-def rx_case(name, frames, cpb=434, prog=None, expect="pass", rnd=None, **wf):
+def rx_case(name, frames, cpb=mp.CPB, prog=None, expect="pass", rnd=None, **wf):
     rnd = rnd or random.Random(5)
     ev, end = rx_waveform(frames, cpb, rnd, **wf)
     bit = cpb * pl.NS_PER_CLK
@@ -123,7 +123,7 @@ def phase_tx():
     tx_case("one-byte payload", [[0x7F]])
     tx_case("frames of 2..32 bytes, 115200 baud", [payload(rnd, n) for n in (2, 5, 8, 16, 32)])
     tx_case("32 random frames of 1..12 bytes", [payload(rnd, rnd.randrange(1, 13)) for _ in range(32)])
-    tx_case("19200 baud (cpb 2604)", [payload(rnd, 6), payload(rnd, 3)], cpb=2604)
+    tx_case("19200 baud (cpb 2604)", [payload(rnd, 6), payload(rnd, 3)], cpb=mp.CPB19200)
     tx_case("all-0x00 and all-0xFF payloads", [[0] * 8, [0xFF] * 8])
 
 
@@ -145,7 +145,7 @@ def phase_rx():
     rx_case("frames separated by exactly 40 bit times", [good_frame(rnd, 6) for _ in range(4)], rnd=rnd, inter=(40, 40.5))
     for e in (-0.02, 0.02):
         rx_case(f"sender baud error {e * 100:+.0f} %", [good_frame(rnd, 8) for _ in range(4)], rnd=rnd, err=e)
-    rx_case("19200 baud", [good_frame(rnd, 6), good_frame(rnd, 3)], cpb=2604, rnd=rnd)
+    rx_case("19200 baud", [good_frame(rnd, 6), good_frame(rnd, 3)], cpb=mp.CPB19200, rnd=rnd)
 
 
 def phase_loop():
@@ -156,9 +156,9 @@ def phase_loop():
     for p in pays:
         htx += [len(p)] + list(p)
     exp = rx_expected([mp.frame_bytes(p) for p in pays])
-    bit = 434 * 20
+    bit = mp.CPB * pl.NS_PER_CLK
     dur = (sum(len(p) + 2 for p in pays) * 10 + len(pays) * 50) * bit
-    L = pl.run("loopback", progs={0: mp.modbus_tx(434), 1: mp.modbus_rx(434, rx_pin=0)}, htx={0: htx}, dur_ns=dur)
+    L = pl.run("loopback", progs={0: mp.modbus_tx(mp.CPB), 1: mp.modbus_rx(mp.CPB, rx_pin=0)}, htx={0: htx}, dur_ns=dur)
     got = [w for _, w in L["B"]]
     errs = []
     if got != exp:
@@ -175,16 +175,16 @@ def phase_mutants():
     txp = [payload(rnd, n) for n in (4, 9)]
     good = [good_frame(rnd, n) for n in (6, 12, 5)]
     other = list(mp.CRC_CFG)
-    tx_case("mutant TX: polynomial 0x8004", txp, prog=mp.modbus_tx(434, crc_cfg=[("POLY", 0x8004)] + other[1:]), expect="fail")
-    tx_case("mutant TX: init 0x0000", txp, prog=mp.modbus_tx(434, crc_cfg=[other[0], ("INIT", 0)] + other[2:]), expect="fail")
-    tx_case("mutant TX: no input reflection", txp, prog=mp.modbus_tx(434, crc_cfg=other[:3] + [("FMT", 0x4F)]), expect="fail")
-    tx_case("mutant TX: CRC high byte first", txp, prog=mp.modbus_tx(434, swap_crc=True), expect="fail")
-    tx_case("mutant TX: silence 2 characters", txp, prog=mp.modbus_tx(434, sil_scale=0.5), expect="fail")
-    rx_case("mutant RX: polynomial 0x8004", good, prog=mp.modbus_rx(434, crc_cfg=[("POLY", 0x8004)] + other[1:]), expect="fail", rnd=rnd)
-    rx_case("mutant RX: silence timeout 2x too long (frames merge)", good, prog=mp.modbus_rx(434, iters_scale=2.2), expect="fail", rnd=rnd)
-    rx_case("mutant RX: silence timeout 3x too short (frames split)", good, prog=mp.modbus_rx(434, iters_scale=0.3), expect="fail", rnd=rnd, intra=(15, 16))
-    rx_case("mutant RX: 3 bytes are enough (3-byte frame with a valid CRC)", [good_frame(rnd, 1)], prog=mp.modbus_rx(434, min_bytes=3), expect="fail", rnd=rnd)
-    rx_case("mutant RX: init 0x0000", good, prog=mp.modbus_rx(434, crc_cfg=[other[0], ("INIT", 0)] + other[2:]), expect="fail", rnd=rnd)
+    tx_case("mutant TX: polynomial 0x8004", txp, prog=mp.modbus_tx(mp.CPB, crc_cfg=[("POLY", 0x8004)] + other[1:]), expect="fail")
+    tx_case("mutant TX: init 0x0000", txp, prog=mp.modbus_tx(mp.CPB, crc_cfg=[other[0], ("INIT", 0)] + other[2:]), expect="fail")
+    tx_case("mutant TX: no input reflection", txp, prog=mp.modbus_tx(mp.CPB, crc_cfg=other[:3] + [("FMT", 0x4F)]), expect="fail")
+    tx_case("mutant TX: CRC high byte first", txp, prog=mp.modbus_tx(mp.CPB, swap_crc=True), expect="fail")
+    tx_case("mutant TX: silence 2 characters", txp, prog=mp.modbus_tx(mp.CPB, sil_scale=0.5), expect="fail")
+    rx_case("mutant RX: polynomial 0x8004", good, prog=mp.modbus_rx(mp.CPB, crc_cfg=[("POLY", 0x8004)] + other[1:]), expect="fail", rnd=rnd)
+    rx_case("mutant RX: silence timeout 2x too long (frames merge)", good, prog=mp.modbus_rx(mp.CPB, iters_scale=2.2), expect="fail", rnd=rnd)
+    rx_case("mutant RX: silence timeout 3x too short (frames split)", good, prog=mp.modbus_rx(mp.CPB, iters_scale=0.3), expect="fail", rnd=rnd, intra=(15, 16))
+    rx_case("mutant RX: 3 bytes are enough (3-byte frame with a valid CRC)", [good_frame(rnd, 1)], prog=mp.modbus_rx(mp.CPB, min_bytes=3), expect="fail", rnd=rnd)
+    rx_case("mutant RX: init 0x0000", good, prog=mp.modbus_rx(mp.CPB, crc_cfg=[other[0], ("INIT", 0)] + other[2:]), expect="fail", rnd=rnd)
 
 
 def main():

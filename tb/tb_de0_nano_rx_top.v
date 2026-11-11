@@ -12,7 +12,9 @@ module tb_de0_nano_rx_top;
 
     de0_nano_rx_top dut (.clk_50M(clk_50M), .reset_n(reset_n), .bt_rx_pin(bt_rx_pin),
                          .bt_tx_pin(bt_tx_pin), .led(led));
-    always #10 clk_50M = ~clk_50M;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk_50M = ~clk_50M;
 
     task send(input [7:0] b);
         integer k;

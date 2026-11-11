@@ -83,7 +83,9 @@ module tb_chip_proto;
     reg [15:0] mid;
     reg [31:0] rd, st_val;
 
-    always #10 clk = ~clk;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk = ~clk;
     always @(posedge clk) cyc = cyc + 1;
     always @(pad) if (running) $fdisplay(fd, "P %0d %h", $time - t_run, pad);
 

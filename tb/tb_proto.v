@@ -53,7 +53,9 @@ module tb_proto;
     integer stim_fd, st, st_t, st_v;
     reg  [31:0] st_val;
 
-    always #10 clk = ~clk;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk = ~clk;
     always @(posedge clk) cyc = cyc + 1;
     always @(pad) if (fd != 0) $fdisplay(fd, "P %0d %h", $time, pad);
 

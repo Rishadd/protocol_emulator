@@ -13,6 +13,9 @@ Timing (us, standard speed): reset low 500, presence sampled 70 after release, s
 read = low 6, sample 13 after the falling edge. `t` overrides the numbers (used by the mutation tests).
 """
 import argparse
+import os
+
+FCLK = float(os.environ.get("PROTO_FCLK", "50e6"))       # chip clock in Hz (the regression sets PROTO_FCLK=40e6)
 
 from asm import Asm
 
@@ -24,7 +27,7 @@ T = dict(reset_low=500, pres_wait=70, reset_rest=410, w1_low=6, w1_rest=64, w0_l
 
 
 def us(x):
-    return int(x * 50) - 2            # WAIT n occupies n + 1 clocks; one more for the SETLO/SETH commit
+    return int(x * FCLK / 1e6 + 1e-6) - 2            # WAIT n occupies n + 1 clocks; one more for the SETLO/SETH commit
 
 
 def onewire_master(t=None, crc_cfg=None, mut=()):

@@ -10,6 +10,9 @@ inter-frame silence with WAITR. 8N1, LSB first (the CRC-16 goes out low byte fir
 cpb = clocks per bit (434 at 115200 baud, 50 MHz). Character = 11 bit times (Modbus), so the silence is 38.5 bit times.
 """
 import argparse
+import os
+
+FCLK = float(os.environ.get("PROTO_FCLK", "50e6"))       # chip clock in Hz (the regression sets PROTO_FCLK=40e6)
 
 from asm import Asm
 from spi_prog import write_hex
@@ -26,11 +29,15 @@ def _crc_setup(a, cfg=None):
         a.CRC(op, 2)
 
 
+CPB = round(FCLK / 115200)                # 434 at 50 MHz, 347 at 40 MHz
+CPB19200 = round(FCLK / 19200)             # 2604 at 50 MHz
+
+
 def silence_cycles(cpb):
     return 44 * cpb                          # the sender waits 4 characters (44 bit times): the receiver ends a frame after 3.5 characters (38.5 bit times) of silence
 
 
-def modbus_tx(cpb=434, tx_pin=0, crc_cfg=None, sil_scale=1.0, swap_crc=False):
+def modbus_tx(cpb=CPB, tx_pin=0, crc_cfg=None, sil_scale=1.0, swap_crc=False):
     D = cpb - 2
     a = Asm()
     a.CFG(out_pin=tx_pin)                                   # OSR LSB first
@@ -58,7 +65,7 @@ def modbus_tx(cpb=434, tx_pin=0, crc_cfg=None, sil_scale=1.0, swap_crc=False):
     return a.words()
 
 
-def modbus_rx(cpb=434, rx_pin=1, crc_cfg=None, iters_scale=1.0, min_bytes=4):
+def modbus_rx(cpb=CPB, rx_pin=1, crc_cfg=None, iters_scale=1.0, min_bytes=4):
     D = cpb - 2
     W = round(1.5 * cpb) - 4
     iters = round(38.5 * cpb / 3 * iters_scale)           # poll loop = 3 clocks; counted from the end of the stop bit
@@ -94,7 +101,7 @@ def frame_bytes(payload):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cpb", type=int, default=434)
+    ap.add_argument("--cpb", type=int, default=CPB)
     a = ap.parse_args()
     from asm import disasm
     for name, ws in (("TX", modbus_tx(a.cpb)), ("RX", modbus_rx(a.cpb))):

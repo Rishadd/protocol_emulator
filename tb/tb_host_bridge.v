@@ -53,7 +53,9 @@ module tb_host_bridge;
 `endif
 
     `include "spi_master.vh"
-    always #10 clk = ~clk;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk = ~clk;
 
     integer     stdin = 32'h8000_0000;
     integer     r, a, b, k;

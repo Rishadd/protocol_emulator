@@ -61,7 +61,9 @@ module tb_i2c_engine;
     integer drive_high = 0, idle = 0, k;
     integer m_low = 1300, m_high = 600;
 
-    always #10 clk = ~clk;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk = ~clk;
     always @(posedge clk) cyc = cyc + 1;
     // watchdog for the master-model roles (ROLE=0 has its own wait): a broken slave that holds SCL low forever must not hang the run
     always @(posedge clk) if (role != 0 && cyc >= tmax && fd != 0) begin

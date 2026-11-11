@@ -37,7 +37,9 @@ module tb_line_coder;
                   .rd_pop(b_pop), .status(b_st), .dp_in(b_sp[1]), .dm_in(b_sm[1]), .dp_pin(b_dpp), .dm_pin(b_dmp),
                   .tx_oe(b_oe), .tx_dp(b_dp), .tx_dm(b_dm));
 
-    always #10 clk = ~clk;
+    real half_ns = 10.0;      // clock half period; +HALFNS=<ns> overrides it (40 MHz regression: 12.5)
+    initial if ($value$plusargs("HALFNS=%f", half_ns)) ;
+    always #(half_ns) clk = ~clk;
     // watchdog: a command stream that never drains (a broken transmitter) must end the run, not hang it
     initial begin #50000000; $display("ERROR watchdog: command stream stalled"); $finish; end
 
