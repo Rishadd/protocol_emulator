@@ -1,5 +1,7 @@
+import os
 import sys
-sys.path.insert(0, r"C:\Data\protocol_emulator\build")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 from svgkit import Fig, INK, MUT, LINE
 
 OUT = os.path.join(HERE, "..", "images") + os.sep
