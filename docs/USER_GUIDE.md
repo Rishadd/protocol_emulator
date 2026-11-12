@@ -471,29 +471,68 @@ The script runs the first checks of the chip in order (alive, identity, scratch 
 
 ### 3.10 First contact
 
-With the Pico connected, a few lines in Python show that the chip answers:
+First contact means three small checks, each proving more than the one before: the chip answers, it is the right chip, and you can write to it. Do them in this order, every time you wire up a new setup. The code uses the Pico bridge; to try it on the simulated chip instead, replace the first three lines as shown in 3.12.
+
+**Connect.**
 
 ```python
-import sys; sys.path.insert(0, "host")
+import sys
+sys.path.insert(0, "host")
 from shmem_host import ShmemHost
 from serial_link import SerialLink
 
-link = SerialLink("COM5")              # "/dev/ttyACM0" on Linux
-chip = ShmemHost(link, trace=True)     # trace=True prints every frame
-
-print(chip.status())                   # the STATUS byte
-print(hex(chip.read(0x0000)))          # ID register
-chip.write(0x000C, 0xA5A5A5A5)         # scratch register
-print(hex(chip.read(0x000C)))
+link = SerialLink("COM5")              # use "/dev/ttyACM0" on Linux
+chip = ShmemHost(link, trace=True)     # trace=True prints every frame sent and received
 ```
 
-Three things are being checked, in increasing order of how much they prove:
+**Check 1: the chip answers (STATUS).** Every management frame returns a STATUS byte first, so any access is also a health check.
 
-1. **STATUS.** Every management frame returns a STATUS byte first. A healthy chip after reset returns `0x80`: bit 7 (*alive*) is always 1, all other bits are 0. A chip in reset, a missing connection, or a MISO line stuck low reads `0x00`, which the library reports as an error immediately. If you see `0xFF`, MISO is stuck high or floating.
-2. **ID.** Reading address `0x0000` returns `0x50454D31`, the ASCII characters `PEM1`. This proves a real read through the whole path: your frame was understood, the address decoded, the data returned. Address `0x0004` (VERSION) reads `0x00000201` (frame versions up to 2, instruction-set revision 1) and address `0x0008` (CAPABILITY) reads `0x40020002`: 2 engines, `0x0200` = 512 instruction words, FIFO depth 4.
-3. **Scratch register.** Address `0x000C` is a 32-bit register with no function except to be written and read back. Writing and reading `0xA5A5A5A5` and `0x5A5A5A5A` proves the write path and that no bit of the data path is stuck. Do it whenever you wire up a new setup.
+```python
+print(chip.status())
+```
 
-If any of these fail, go to chapter 13, section 13.2.
+Expected output:
+
+```
+STATUS(0x80 alive=1 err=0 run=(0, 0) tx_full=(0, 0) rx_avail=(0, 0))
+```
+
+A healthy chip after reset returns `0x80`: bit 7 (*alive*) is always 1 and everything else is 0. If instead you get `0x00`, the chip is in reset, MISO is stuck low or `CS_N` does not reach the chip; the library reports this as an error immediately. If you get `0xFF`, MISO is stuck high or floating.
+
+**Check 2: it is the right chip (ID, VERSION, CAPABILITY).**
+
+```python
+print(hex(chip.read(0x0000)))          # ID
+print(hex(chip.read(0x0004)))          # VERSION
+print(hex(chip.read(0x0008)))          # CAPABILITY
+```
+
+Expected output:
+
+```
+0x50454d31
+0x201
+0x40020002
+```
+
+`0x50454D31` is the ASCII text `PEM1`. Reading it proves a real read through the whole path: your frame was understood, the address decoded, the data returned. VERSION `0x00000201` means frame versions up to 2 and instruction-set revision 1. CAPABILITY `0x40020002` means 2 engines, `0x0200` = 512 instruction words and a FIFO depth of 4.
+
+**Check 3: you can write to it (scratch register).** Address `0x000C` is a 32-bit register with no function except to be written and read back. Use two patterns that are the complement of each other, so that every bit of the data path is tested at both levels:
+
+```python
+for pattern in (0xA5A5A5A5, 0x5A5A5A5A):
+    chip.write(0x000C, pattern)
+    print(hex(chip.read(0x000C)))
+```
+
+Expected output:
+
+```
+0xa5a5a5a5
+0x5a5a5a5a
+```
+
+**If a check fails**, chapter 13 (section 13.2) lists the symptoms and their causes. The most common ones are a wrong SPI mode, a missing ground wire and an SPI clock that is too fast for the chip's own clock (above 2.5 MHz at 40 MHz).
 
 ### 3.11 First program: count, then blink
 

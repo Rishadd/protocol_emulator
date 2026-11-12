@@ -200,21 +200,37 @@ mpremote cp host/pico_bridge.py :main.py</code></pre>
 <pre><code>python host/fpga_bringup.py --port COM5</code></pre>
 <p>The script runs the first checks of the chip in order (alive, identity, scratch register, two counting programs, a blinking pin) and prints <code>OK</code> or <code>FAIL</code> for each. It is the quickest proof that the whole chain, PC, Pico, wires and chip, works. The same script runs against the simulated chip with <code>--sim</code> and no hardware.</p>
 <h3 id="3-10-first-contact"><a class="anchor" href="#3-10-first-contact">#</a>3.10 First contact</h3>
-<p>With the Pico connected, a few lines in Python show that the chip answers:</p>
-<pre><code>import sys; sys.path.insert(0, &quot;host&quot;)
+<p>First contact means three small checks, each proving more than the one before: the chip answers, it is the right chip, and you can write to it. Do them in this order, every time you wire up a new setup. The code uses the Pico bridge; to try it on the simulated chip instead, replace the first three lines as shown in 3.12.</p>
+<p><strong>Connect.</strong></p>
+<pre><code>import sys
+sys.path.insert(0, &quot;host&quot;)
 from shmem_host import ShmemHost
 from serial_link import SerialLink
 
-link = SerialLink(&quot;COM5&quot;)              # &quot;/dev/ttyACM0&quot; on Linux
-chip = ShmemHost(link, trace=True)     # trace=True prints every frame
-
-print(chip.status())                   # the STATUS byte
-print(hex(chip.read(0x0000)))          # ID register
-chip.write(0x000C, 0xA5A5A5A5)         # scratch register
-print(hex(chip.read(0x000C)))</code></pre>
-<p>Three things are being checked, in increasing order of how much they prove:</p>
-<p>1. <strong>STATUS.</strong> Every management frame returns a STATUS byte first. A healthy chip after reset returns <code>0x80</code>: bit 7 (<em>alive</em>) is always 1, all other bits are 0. A chip in reset, a missing connection, or a MISO line stuck low reads <code>0x00</code>, which the library reports as an error immediately. If you see <code>0xFF</code>, MISO is stuck high or floating. 2. <strong>ID.</strong> Reading address <code>0x0000</code> returns <code>0x50454D31</code>, the ASCII characters <code>PEM1</code>. This proves a real read through the whole path: your frame was understood, the address decoded, the data returned. Address <code>0x0004</code> (VERSION) reads <code>0x00000201</code> (frame versions up to 2, instruction-set revision 1) and address <code>0x0008</code> (CAPABILITY) reads <code>0x40020002</code>: 2 engines, <code>0x0200</code> = 512 instruction words, FIFO depth 4. 3. <strong>Scratch register.</strong> Address <code>0x000C</code> is a 32-bit register with no function except to be written and read back. Writing and reading <code>0xA5A5A5A5</code> and <code>0x5A5A5A5A</code> proves the write path and that no bit of the data path is stuck. Do it whenever you wire up a new setup.</p>
-<p>If any of these fail, go to chapter 13, section 13.2.</p>
+link = SerialLink(&quot;COM5&quot;)              # use &quot;/dev/ttyACM0&quot; on Linux
+chip = ShmemHost(link, trace=True)     # trace=True prints every frame sent and received</code></pre>
+<p><strong>Check 1: the chip answers (STATUS).</strong> Every management frame returns a STATUS byte first, so any access is also a health check.</p>
+<pre><code>print(chip.status())</code></pre>
+<p>Expected output:</p>
+<pre><code>STATUS(0x80 alive=1 err=0 run=(0, 0) tx_full=(0, 0) rx_avail=(0, 0))</code></pre>
+<p>A healthy chip after reset returns <code>0x80</code>: bit 7 (<em>alive</em>) is always 1 and everything else is 0. If instead you get <code>0x00</code>, the chip is in reset, MISO is stuck low or <code>CS_N</code> does not reach the chip; the library reports this as an error immediately. If you get <code>0xFF</code>, MISO is stuck high or floating.</p>
+<p><strong>Check 2: it is the right chip (ID, VERSION, CAPABILITY).</strong></p>
+<pre><code>print(hex(chip.read(0x0000)))          # ID
+print(hex(chip.read(0x0004)))          # VERSION
+print(hex(chip.read(0x0008)))          # CAPABILITY</code></pre>
+<p>Expected output:</p>
+<pre><code>0x50454d31
+0x201
+0x40020002</code></pre>
+<p><code>0x50454D31</code> is the ASCII text <code>PEM1</code>. Reading it proves a real read through the whole path: your frame was understood, the address decoded, the data returned. VERSION <code>0x00000201</code> means frame versions up to 2 and instruction-set revision 1. CAPABILITY <code>0x40020002</code> means 2 engines, <code>0x0200</code> = 512 instruction words and a FIFO depth of 4.</p>
+<p><strong>Check 3: you can write to it (scratch register).</strong> Address <code>0x000C</code> is a 32-bit register with no function except to be written and read back. Use two patterns that are the complement of each other, so that every bit of the data path is tested at both levels:</p>
+<pre><code>for pattern in (0xA5A5A5A5, 0x5A5A5A5A):
+    chip.write(0x000C, pattern)
+    print(hex(chip.read(0x000C)))</code></pre>
+<p>Expected output:</p>
+<pre><code>0xa5a5a5a5
+0x5a5a5a5a</code></pre>
+<p><strong>If a check fails</strong>, chapter 13 (section 13.2) lists the symptoms and their causes. The most common ones are a wrong SPI mode, a missing ground wire and an SPI clock that is too fast for the chip&#x27;s own clock (above 2.5 MHz at 40 MHz).</p>
 <h3 id="3-11-first-program-count-then-blink"><a class="anchor" href="#3-11-first-program-count-then-blink">#</a>3.11 First program: count, then blink</h3>
 <p>A program is built with the assembler, wrapped as an <em>image</em> (a program together with the memory address it will live at), and started. The first program makes engine 0 count to three, report the result, and halt. This exercises the whole path: load, run, FIFO, halt.</p>
 <pre><code>import asm as A
