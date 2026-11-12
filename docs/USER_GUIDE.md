@@ -1619,6 +1619,14 @@ Because the two engines have separate logical pins, two protocols that use the s
 
 ### 9.2 UART
 
+**In plain words.** A UART is the oldest and simplest way for two devices to talk: it is how the "serial port" of a computer works. There is no shared clock, just one wire for each direction. The two sides simply agree beforehand on a speed, called the *baud rate*, which is how many bits per second travel on the wire. Think of two people who talk by switching a torch on and off at an agreed pace. When nothing is happening the torch is on (the line rests *high*). To send one letter the sender first switches the torch off for exactly one beat, which means "listen, a letter is coming" (the *start bit*). Then it sends eight on/off beats that spell the letter, and finally switches the torch on again for one beat (the *stop bit*). The receiver notices the torch going off, waits half a beat to be in the middle of each pulse, and reads the eight beats one by one at the agreed pace.
+
+**A simple use case.** You want the chip to print "Hello" on your computer screen. You connect the chip's transmit pin to a cheap USB-serial adapter and plug the adapter into the PC. In a terminal program set to 115200 baud, every letter the chip sends appears on the screen. 115200 baud means 115 200 bits per second; since each letter needs ten bits (start, eight data, stop), the chip can send about 11 520 letters per second. The same idea works in the other direction: the chip can also *receive* letters, for example from a GPS module, which sends its position as text over a UART.
+
+![The chip sends text to a PC through a USB-serial adapter.](images/fig_p_uart_use.svg)
+
+![The letter H on a UART line: start bit, eight data bits (least significant first), stop bit.](images/fig_p_uart_byte.svg)
+
 **What it is.** The classic asynchronous serial port: one wire per direction, no clock; the receiver finds each byte by its start bit and samples in the middle of each bit. 8 data bits, no parity, one stop bit (8N1), least significant bit first.
 
 **Pins.** Transmit uses `L0` (push-pull output), receive `L1` (input). `chip.claim_pad(0, eng)` for TX; RX needs no claim (an input).
@@ -1633,6 +1641,16 @@ Because the two engines have separate logical pins, two protocols that use the s
 
 ### 9.3 SPI
 
+**In plain words.** SPI is the usual way a chip talks to a nearby sensor, memory or display. It uses four wires, and its secret is that there is a *clock wire*: one side (the *master*, here our chip) taps a steady beat on it, like a metronome, and on every beat one bit moves in each direction at the same time. One wire (MOSI) carries the master's bits to the other chip, another wire (MISO) carries the other chip's bits back. A fourth wire, *chip select*, works like pointing at one person in a classroom: when the master pulls it low, that one chip listens and answers; all the others ignore the traffic. Because the master sets the beat, nobody needs to guess the speed, and SPI can run very fast.
+
+**A simple use case.** A temperature sensor keeps its reading in an internal register. To read it, the chip pulls chip select low, then sends one byte on MOSI that means "give me the temperature". While the next byte's worth of beats go by, the sensor sends its two bytes of answer back on MISO. The chip pulls chip select high again and the exchange is over. Memory chips, SD cards, displays and many analogue-to-digital converters work in the same way. There is only one thing the two sides must agree on besides the wiring: the *mode*, which says whether the clock rests low or high and on which edge of the beat the data is read (there are four combinations, shown below). The sensor's data sheet says which mode to use.
+
+![The chip (master) reads a sensor over four SPI wires.](images/fig_p_spi_use.svg)
+
+![One SPI byte in mode 0: the master sends 0xA5 while the slave answers 0x3C.](images/fig_p_spi_wave.svg)
+
+![The four SPI modes differ in where the clock rests and which edge is used to read the data.](images/fig_p_spi_modes.svg)
+
 **What it is.** A synchronous bus with four wires: a clock `SCLK` from the master, data `MOSI` (master to slave) and `MISO` (slave to master), and a chip select `CS` (active low). There are four *modes* (clock polarity CPOL and phase CPHA) that say on which clock edge each side changes and samples data. The chip can be the master or the slave, in any mode, with 1 to 32 bits per frame and either bit order.
 
 **Pins.** `L2` SCLK, `L3` MOSI, `L4` MISO, `L5` CS. As master the engine drives SCLK, MOSI and CS and reads MISO; as slave it reads SCLK, MOSI and CS and drives MISO. All push-pull (the slave releases MISO when not selected).
@@ -1646,6 +1664,16 @@ Because the two engines have separate logical pins, two protocols that use the s
 **Limits and checks.** The slave and the UART receiver cannot pause their peer; the sustained rate is bounded by the management link's word rate (4.8), not by the protocol timing. Verified: 312 cases including all four modes, both bit orders, 1 to 32 bits per frame, minimum timings, jitter, on the engine and on the full chip, with 64 planted bugs caught.
 
 ### 9.4 I2C
+
+**In plain words.** I2C ("eye-squared-see") lets one chip talk to many others using only *two* wires, which is why it is everywhere on circuit boards. One wire is the clock (SCL), the other carries the data (SDA), and both are shared by every device. It works like houses on a street: the master shouts an *address* ("number 0x48!"), everybody hears it, but only the device with that address answers. After every byte the receiver says "got it" by pulling the data wire low for one beat (the *acknowledge*, or ACK). If nobody answers, the master knows nothing lives at that address. Every conversation begins with a *start* signal and ends with a *stop* signal, which are special moves of the two wires that cannot happen in ordinary data.
+
+Because several devices share the same wires, nobody is allowed to push a wire *high*; devices may only pull it *low* or let go, and small *pull-up resistors* bring it high again. This is called *open-drain*, and it is why two devices can never fight over the wire.
+
+**A simple use case.** A small memory chip (an EEPROM) stores your settings. To save a value the chip sends: start, the memory's address and "write", the position in the memory where the value goes, the value itself, stop. The memory acknowledges each byte. To read it later the chip sends the position, then repeats the start with "read" and the memory sends the value back. The same two wires could also read a temperature sensor at another address in between. The chip supports the three common speeds: 100 kHz (standard), 400 kHz (fast) and 1 MHz (fast-mode plus).
+
+![One chip talks to a memory and a sensor over two shared wires; the pull-up resistors hold both wires high.](images/fig_p_i2c_use.svg)
+
+![One I2C write transaction: start, address 0x50 with a write bit, acknowledge, the data byte 0xA5, acknowledge, stop.](images/fig_p_i2c_wave.svg)
 
 **What it is.** A two-wire bus with a data line `SDA` and a clock line `SCL`, both open-drain with external pull-ups. A master starts a transfer (START), sends a 7-bit address and a read/write bit, and then bytes, each followed by an acknowledge bit from the receiver; a STOP ends the transfer. A slave may hold `SCL` low to slow the master (*clock stretching*). The chip implements the master and the slave.
 
@@ -1687,9 +1715,23 @@ data = [w >> 1 & 0xFF for w in chip.recv_words(0, len(words))]   # each RX word:
 
 ### 9.5 SMBus
 
+**In plain words.** SMBus is a cousin of I2C that was designed for the "housekeeping" parts of a computer: reading the battery of a laptop, the temperature of a processor, the speed of a fan. It uses the same two wires, but has stricter rules so that devices from different makers always understand each other. Its most useful extra is an optional *checksum byte* at the end of a conversation, called the PEC (packet error check). It is like the "total" that bookkeepers write under a column of numbers: if one digit was copied wrongly, the total will not match, and you know to throw the column away.
+
+**A simple use case.** A laptop asks its battery "how full are you?". The laptop sends the battery's address, a command that means "charge level", and the battery answers with the number. Together with its answer the battery sends the checksum. The laptop calculates the checksum of what it received and compares: only if they match does it trust the number. That matters, because a corrupted number could make the laptop shut down although the battery is full, or keep running until the battery is empty.
+
+![An SMBus transaction: the last byte before the stop is a checksum of everything sent before it.](images/fig_p_smbus_pec.svg)
+
 SMBus is I2C with stricter timing and an optional *packet error check* (PEC): a CRC-8 byte at the end of each transaction. `i2c_prog.master_pec()` (88 words) is the I2C master with three flags added to the low half of the TX word: bit 13 `CRC_RST` (reset the CRC before this byte), bit 15 `PEC_SEND` (the eight data bits are replaced by the CRC so far: this is the PEC byte of a write), bit 14 `PEC_CHK` (after this received byte the CRC over everything including it must be zero, otherwise the event `EV | 0x10` is pushed). The CRC is CRC-8 with polynomial `0x07`, initial value 0, no reflection, fed with every byte of the transaction including the address bytes; the CRC unit works while `SCL` is held low, so the bus timing is that of the plain master. Pins, speeds and word format are as in 9.4. Verified: 23 cases including a flipped PEC bit, 7 planted bugs caught.
 
 ### 9.6 Modbus RTU
+
+**In plain words.** Modbus is the "common language" of factories, buildings and power installations. A controller (the *master*) asks, one device (a *slave*) answers. Imagine a manager with a walkie-talkie calling a room of workers: "Worker two, what is your counter reading?" Everyone hears the question, but only worker two answers, and nobody speaks until the manager has finished. The questions and answers are short, fixed messages made of a handful of bytes. The version used here, *RTU*, sends them as plain binary bytes over a serial line (a UART), usually on a two-wire cable called RS-485 that can be up to about a kilometre long and connect dozens of devices. A message ends when the line has been quiet for a moment (3.5 character times), and each message ends with a two-byte checksum (a CRC) so that a garbled message is simply ignored.
+
+**A simple use case.** A building has an electricity meter on every floor. A controller wants to know how much energy floor 2 has used. It sends a request: "device 2, function 3 (read registers), start at register 0, read 10 of them, checksum". Meter 2 recognises its own number, checks the checksum, and replies with its ten values and its own checksum. The other meters stay silent. The chip can take either role: it builds and sends requests (and computes the checksum with its CRC unit) or listens, checks the checksum of what arrives, and tells the host whether each message was intact.
+
+![A controller reads the meters of a building over one shared RS-485 cable.](images/fig_p_modbus_use.svg)
+
+![A Modbus request frame, byte by byte.](images/fig_p_modbus_frame.svg)
 
 **What it is.** A request/response protocol over a serial line (often RS-485). A frame is the address, a function code and data, followed by a CRC-16 (low byte first); frames are separated by a silence of at least 3.5 character times. The line is 8N1 UART; a character is 11 bit times in Modbus' counting, so the silence is 38.5 bit times.
 
@@ -1702,6 +1744,14 @@ SMBus is I2C with stricter timing and an optional *packet error check* (PEC): a 
 **Limits and checks.** The CRC comes from the CRC unit (CRC-16/MODBUS: polynomial `0x8005`, initial `0xFFFF`, reflected input and output). Verified against the textbook frame `01 03 00 00 00 0A C5 CD`, baud errors of ±2 %, bad CRC and short frames, with 10 planted bugs caught.
 
 ### 9.7 1-Wire
+
+**In plain words.** 1-Wire does what its name says: all the talking happens on a *single* data wire (plus ground). That is possible because the message is carried by *how long* the wire is held low. Imagine a one-lane road where one person (the master) may start every conversation and the road is normally clear. A *short* beep means "1", a *long* beep means "0". To ask a question, the master sends a series of beeps; to get an answer, it makes one short beep to start and the device either keeps the road blocked (an answer of 0) or lets it go (an answer of 1) at a precisely timed moment. Every 1-Wire device carries a unique 64-bit serial number from the factory, so many devices can share the same wire: the master can address one by its number, or ask "who is out there?".
+
+**A simple use case.** You want to measure the temperature in several places (a freezer, a room, a pipe) with a single long cable. You attach three digital temperature sensors (for example the popular DS18B20) to the same wire, with one pull-up resistor. The chip sends a reset beep, and every sensor answers "present". The chip then calls out sensor 1's serial number, tells it to measure, and later reads the result: 9 bytes, the last of which is a checksum that the chip verifies with its CRC unit. Then it does the same for sensor 2 and 3. The sensors can even draw their power from the data wire, so two wires are enough.
+
+![Three sensors share a single data wire with one pull-up resistor.](images/fig_p_onewire_use.svg)
+
+![How the length of the low pulse carries the message: reset, write 1, write 0 and read.](images/fig_p_onewire_slots.svg)
 
 **What it is.** A single-wire bus (plus ground) with one master and several devices, all open-drain with one pull-up. Everything is done with pulses of defined length: a *reset* pulse and the devices' *presence* answer, then *slots* of about 60 µs for each bit. A 1 is a short low pulse, a 0 is a long low pulse, and in a read slot the device holds the line low for a 0 and releases it for a 1.
 
@@ -1725,6 +1775,14 @@ SMBus is I2C with stricter timing and an optional *packet error check* (PEC): a 
 
 ### 9.8 JTAG
 
+**In plain words.** JTAG is a "test port" built into most big chips (processors, FPGAs, memory controllers). It was invented so that factories could test circuit boards without touching them: every chip has a few extra pins that give access to a small control machine inside the chip. The pins form a *chain*, like a bucket brigade: the tester pushes bits into the first chip, the bits pass through each chip in turn, and come out of the last one back to the tester. Two more wires, a clock (TCK) and a steering wire (TMS), are shared by all chips; TMS tells each chip's internal machine what to do next (shift data, capture a value, apply it, and so on) one step per clock beat.
+
+**A simple use case.** A board has two chips and you want to be sure the right ones were soldered on. The chip walks both JTAG machines to the "shift data" state, clocks out 32 bits per device on the return wire, and reads each device's *identity code*, a number fixed by the manufacturer and the part type. If the numbers match the data sheets, the parts are right. The very same mechanism, with different registers, lets a tester check solder joints, load a program into a chip, or start a debugger.
+
+![The chip drives a chain of two devices: clock and steering wires are shared, the data bits travel through both.](images/fig_p_jtag_chain.svg)
+
+![The path through the JTAG state machine used to read an identity code.](images/fig_p_jtag_tap.svg)
+
 **What it is.** The standard test and debug bus (IEEE 1149.1) with four signals: test clock `TCK`, test mode select `TMS`, data in `TDI` and data out `TDO`. A state machine in the target (the *TAP*), driven by `TMS`, selects whether `TDI` shifts into an instruction register or a data register.
 
 **Pins.** `L3` TCK, `L4` TMS, `L5` TDI (push-pull outputs), `L6` TDO (input).
@@ -1744,6 +1802,14 @@ A scan returns `ceil(n / 32)` RX words with the TDO bits (the first bit shifted 
 **Limits and checks.** Verified: 21 cases against a Verilog TAP written from IEEE 1149.1, with scans of 1 to 100 bits, pause states, TCK half periods of 3 and 40, and random walks against a Python TAP model; 4 planted bugs caught.
 
 ### 9.9 SWD
+
+**In plain words.** SWD (serial wire debug) is a *slimmer* debug connection that ARM invented for its microcontrollers: instead of JTAG's four wires it needs two, a clock and one bidirectional data wire. In everyday life a debug probe is like the diagnostic socket of a car: you plug in a tool and can read the engine's status, stop it, look at its memory and even change its software. Here the chip is the *probe*. It always provides the clock, and the two sides take turns on the data wire: first the probe asks, then, after a short pause (the *turnaround*), the microcontroller answers. Every answer starts with a three-bit status ("OK", "wait a moment", or "fault") so that the probe knows whether to go on.
+
+**A simple use case.** You have a new microcontroller on your desk and want to know whether it is alive. The chip sends a *line reset* (a long run of ones that wakes up the debug port), then asks for the *identification register*. The microcontroller replies with an OK and a 32-bit number that says which family it belongs to. That is the first step of every debugging or programming session: after it the probe can halt the processor, read and write its memory, and load a new program.
+
+![The chip acts as a debug probe for a microcontroller over two wires.](images/fig_p_swd_use.svg)
+
+![One SWD read transaction: request, turnaround, acknowledge, 32 bits of data and a parity bit.](images/fig_p_swd_packet.svg)
 
 **What it is.** ARM's two-wire debug interface: a clock `SWCLK` from the probe and a bidirectional `SWDIO`. The chip acts as the *probe* (host) side. A transaction is a request byte (start, AP/DP, read/write, address, parity, stop, park), a turnaround, a 3-bit acknowledge from the target, and for data transfers 32 data bits with a parity bit.
 
@@ -1765,6 +1831,16 @@ Each transaction returns a first RX word with the acknowledge in `[2:0]` (`0b001
 
 ### 9.10 CAN
 
+**In plain words.** CAN is the network inside cars, lifts and factory machines. Many control units are connected to the *same two wires* and each unit simply broadcasts its news: "engine speed is 3000". There is no address of a receiver; instead each message has a *topic number* (an identifier), and every other unit picks the messages whose topics it cares about, like people in a room who only listen when their subject is mentioned. If two units start talking at the same moment, the one with the more important (lower) topic number carries on and the other stops and tries again; this is called *arbitration* and it means the bus never jams. (This chip does not do arbitration: it is meant for a single talker or a quiet bus, as noted below.) Two ideas keep the bus reliable. First, a *dominant* bit (0) always wins over a *recessive* bit (1) on the wire. Second, every message ends with a checksum, and *every* unit that received the message correctly pulls the bus dominant for one bit to say "I got it" (the acknowledge).
+
+**A simple use case.** In a small machine, the engine controller sends its speed every 10 milliseconds. The chip listens on the bus (through a CAN transceiver, a small chip that converts to the two-wire levels), picks up every frame, checks its checksum and acknowledges it, and hands the identifier and the up to eight data bytes to the host. In the other direction the chip can *transmit* a frame, for example a command to switch something on. To prevent long runs of equal bits (which would give the receivers no edge to synchronise with) the sender inserts an extra opposite bit after every five equal bits, a trick called *bit stuffing*; receivers remove them again.
+
+![Several control units of a car share one two-wire bus with terminating resistors at both ends.](images/fig_p_can_use.svg)
+
+![Bit stuffing: after five equal bits the sender inserts an opposite bit.](images/fig_p_can_stuff.svg)
+
+![A CAN data frame: its fields in order.](images/fig_can_frame.svg)
+
 **What it is.** The controller area network used in vehicles and industry: a two-wire differential bus with one logical wire. A dominant bit (0) overrides a recessive bit (1) on the bus. A frame is: start of frame, an 11-bit identifier, control bits, 0 to 8 data bytes, a 15-bit CRC, an acknowledge slot in which every receiver that got the frame correctly pulls the bus dominant, and an end of frame. The bit stream is *stuffed*: after five equal bits an opposite bit is inserted so receivers can stay synchronised.
 
 **Pins.** `L0`, open-drain: `chip.claim_pad(0, eng, od=True)`. The firmware drives `L0` and also *reads* logical pin 0 back to see the bus (it must, to notice that another node pulled the bus dominant in the ACK slot). With an external 3.3 V CAN transceiver, connect the pad that carries `L0` to the transceiver's TXD input, connect the transceiver's RXD output to a second input pad, and point engine input 0 at that pad with `chip.select_input(eng, 0, phys)`. The pad that carries `L0` needs a pull-up to 3.3 V.
@@ -1776,6 +1852,16 @@ Each transaction returns a first RX word with the acknowledge in `[2:0]` (`0b001
 **Timing and limits.** The receiver synchronises once, on the start of frame, and does not resynchronise, so it tolerates a clock difference of about ±0.3 % between sender and receiver, well inside a crystal-clock bus but not a ceramic resonator. There is **no arbitration, no error frames, no extended identifiers, no remote frames**: the chip is a single talker or a listener on a quiet bus. Verified: 47 cases at bit times of 50, 100 and 250 clocks, with stuffing at every field boundary and behind the CRC, the ACK slot, bad CRC, stuff and form errors, remote and extended frames refused cleanly, and 20 planted bugs caught. Bit times shorter than 50 clocks (above 800 kbit/s at 40 MHz) have not been verified; for a true 1 Mbit/s at 40 MHz (40 clocks per bit) check the loop padding with `Asm.arrivals` and measure.
 
 ### 9.11 USB low speed
+
+**In plain words.** USB is the connector you know from keyboards, mice and memory sticks. The slow version, *low speed* (1.5 Mbit/s), is what simple devices like keyboards use. Two things make USB different from the other protocols in this chapter. First, the *PC is always in charge*: a device never speaks unless it is spoken to, like a polite guest who only answers questions. Second, a device must introduce itself. When you plug in a keyboard the PC runs a short routine called *enumeration*: it asks "who are you?", the device answers with a *descriptor* (a small record saying "I am a keyboard, made by ..., I have one input"), the PC gives it an address and switches it on. After that the PC asks the keyboard over and over, many times per second, "any key pressed?", and the keyboard answers "no" or sends the key.
+
+**A simple use case.** You want the chip to appear to a PC as a keyboard, for example to build a box of buttons that "types" letters. The chip's firmware handles the *bus* part, which needs very precise timing (bits are 667 nanoseconds long): it recognises the PC's questions and sends answers. A program on your host decides *what the device is* (the descriptors) and which key is pressed, and feeds the chip the packets to send. Splitting the job this way puts the timing-critical work in the chip and the flexible part, the "personality" of the device, in ordinary software.
+
+![The conversation between a PC and the chip acting as a keyboard.](images/fig_p_usb_conv.svg)
+
+![A USB low-speed packet: sync pattern, packet identifier, data, checksum and end of packet.](images/fig_usb_packet.svg)
+
+![How data bits become the line signal: bit stuffing and NRZI encoding.](images/fig_usb_stages.svg)
 
 **What it is.** USB at 1.5 Mbit/s as used by keyboards and mice. The bus has two data wires `D+` and `D-` and is driven differentially; data is NRZI-encoded with bit stuffing; packets begin with a SYNC pattern and a packet ID, and end with an end-of-packet condition (both lines low for two bit times). A *device* answers a *host* that polls it; to the host, the device describes itself with *descriptors* during *enumeration* (assigning an address, reading descriptors, selecting a configuration).
 
@@ -1793,6 +1879,14 @@ Each transaction returns a first RX word with the acknowledge in `[2:0]` (`0b001
 
 ### 9.12 WS2812 LED strips
 
+**In plain words.** WS2812 LEDs (sold as "NeoPixels") are tiny colour LEDs with a small control chip built in. You can chain hundreds of them and control each colour individually using a *single* data wire. The trick is that the strip passes the data along like people passing notes: every LED takes the first 24 bits that reach it (that is its colour: 8 bits each of green, red and blue), and passes all the following bits to the next LED. When the line then stays quiet for about 50 microseconds, all LEDs show their colour at once. There is no clock wire, so the information is hidden in the *width of each pulse*: a pulse that stays high for about 0.4 microseconds means a 0, one that stays high for about 0.8 microseconds means a 1.
+
+**A simple use case.** You want a strip of 60 LEDs to light up in a rainbow. The host puts 60 colour words (24 bits each) into the chip's FIFO, followed by a "latch" word. The chip sends them out one after the other with exactly the right pulse widths. This is hard for an ordinary processor because the timing must be accurate to a fraction of a microsecond; it is easy for this chip, because every instruction takes a known number of clocks (at 40 MHz the pulse for a 0 is exactly 16 clocks high and 34 low, for a 1 it is 32 high and 18 low).
+
+![A strip of LEDs on one data wire: each LED keeps the first 24 bits and passes the rest on.](images/fig_p_ws2812_chain.svg)
+
+![How a 0 and a 1 are encoded as pulse widths, and how a colour is built from 24 bits.](images/fig_p_ws2812_bits.svg)
+
 **What it is.** Addressable RGB LEDs on a single data wire. Each LED takes 24 bits (green, red, blue, most significant bit first) and passes the rest on; the bit value is encoded in the *pulse width* within a 1.25 µs bit cell: a 0 is a short high pulse (about 0.4 µs) followed by a long low, a 1 is a long high pulse (about 0.8 µs) followed by a short low. A low period of more than 50 µs latches the data into the LEDs.
 
 **Pins.** `L0`, push-pull. The data input of the strip is usually 5 V logic: use a level shifter or a strip that accepts 3.3 V.
@@ -1805,6 +1899,14 @@ Each transaction returns a first RX word with the acknowledge in `[2:0]` (`0b001
 
 ### 9.13 PS/2
 
+**In plain words.** PS/2 is the round-plug connector of older PC keyboards and mice, and it is still found in industrial equipment because it is so simple. It has two wires: a clock and a data wire. The unusual feature is that the *keyboard makes the clock*, tapping its own beat while it sends, and the PC reads one data bit at every falling edge of that clock. Each key code is sent as a little frame of 11 bits: a start bit, eight data bits, one *parity* bit and a stop bit. The parity bit is a safety check: the sender makes the number of ones in the data plus parity odd, so the PC can notice if a single bit was damaged. The PC has the last word: if it wants the keyboard to stop talking (or wants to send it a command, such as "switch on the lights") it holds the clock wire low, and the keyboard waits.
+
+**A simple use case.** You want the chip to behave like a keyboard for an old PC or a control panel, for example to send a fixed text when a button is pressed. When a key is pressed a real keyboard sends a *scan code*; for the letter "A" that is the byte 1C, and when the key is released it sends F0 followed by 1C. The chip's firmware takes care of the electrical frame, with its 40 microsecond clock phases, the parity bit and the "wait if the PC holds the clock" rule. Your host program decides which codes to send.
+
+![The chip plays the role of a keyboard connected to a PC.](images/fig_p_ps2_use.svg)
+
+![One PS/2 byte, the key code 1C, in an 11-bit frame.](images/fig_p_ps2_frame.svg)
+
 **What it is.** The keyboard and mouse interface of the PC: a clock `CLK` and a data line `DATA`, both open-drain. The *device* (keyboard) generates the clock; the *host* can inhibit the device by holding the clock low and can send a command by pulling data low. A frame is 11 bits: start (0), eight data bits LSB first, odd parity, stop (1).
 
 **What the chip does.** It implements the *device* side (`host/ps2_prog.py`, `ps2_device()`): the link layer. The device's behaviour (scan codes, answers to host commands) is software on the host.
@@ -1816,6 +1918,14 @@ Each transaction returns a first RX word with the acknowledge in `[2:0]` (`0b001
 **Limits and checks.** Timing windows follow the IBM PS/2 interface description (clock low and high 30 to 50 µs, data setup 5 to 25 µs). Verified: 29 cases with a keyboard model on the host side, including inhibit and retry, with 8 planted bugs caught.
 
 ### 9.14 10BASE-T Ethernet (transmit)
+
+**In plain words.** Ethernet is the network cable of every office. The original version, *10BASE-T*, sends 10 million bits per second over two twisted pairs of wire, one pair for each direction. It has two ideas that are worth knowing. First, the signal carries its *own clock*: every bit is sent as a change of voltage *in the middle of the bit* (a change from low to high means 1, from high to low means 0). A receiver can therefore tell when each bit starts just by watching the signal, with no extra clock wire. Second, data travels in *frames*: a fixed pattern at the start that lets the receiver lock on, the address of the receiver and of the sender, the data (at least 46 bytes), and a 32-bit checksum at the end. A network card silently drops any frame whose checksum is wrong. Every 16 milliseconds an idle station sends a 100-nanosecond "link pulse", which is how the card on the other side knows that a cable is connected and turns its link light on.
+
+**A simple use case.** The chip should report a sensor value to a laptop. You connect the chip's output pin, through a small inverter chip and a "magnetics" module with an RJ45 socket, to the laptop's network port. The chip sends a frame addressed to everybody ("broadcast") with the value in the data field. The laptop shows the link light, and a network analyser program such as Wireshark displays the frame. This chip only *transmits*: it cannot receive frames, so it cannot answer pings; it works like a one-way radio. It needs the 40 MHz clock, because then every half bit is exactly two clocks long (50 nanoseconds).
+
+![The chip sends Ethernet frames to a laptop through an inverter and a network transformer.](images/fig_p_eth_use.svg)
+
+![How bits are sent (a change in the middle of each bit) and what a frame contains.](images/fig_p_eth_manchester.svg)
 
 **What it is.** The original twisted-pair Ethernet at 10 Mbit/s. Data is *Manchester coded*: every bit has a transition in the middle of its 100 ns cell, a 1 as a rising transition and a 0 as a falling transition (IEEE 802.3 convention). A frame is a preamble (seven bytes `0x55`), a start-frame delimiter (`0xD5`), destination and source addresses, a type or length, a payload (at least 46 bytes), and a 32-bit frame check sequence (CRC-32), each byte least significant bit first. Between frames the line idles, and every 16 ms (8 to 24 ms) a station sends a 100 ns *normal link pulse* to show it is present.
 

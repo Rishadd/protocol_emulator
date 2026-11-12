@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" width="960" height="500"><title>1-Wire timing</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b3a4a"/></marker></defs><rect x="0.75" y="0.75" width="958.5" height="498.5" rx="12" fill="#ffffff" stroke="#c9d1d9" stroke-width="1.5"/>
+<text x="20" y="28" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1c2733">How bits travel on the 1-Wire line: the length of the low pulse is the message</text>
+<text x="20" y="46" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5c6670">Line idles high (pull-up). The master always starts; a short low means 1, a long low means 0.</text>
+<text x="30" y="70" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1c2733">Reset and presence</text>
+<polyline points="160,84 176.5,84 176.5,120 451.5,120 451.5,84 495.5,84 495.5,120 545,120 545,84 589,84" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="152" y="106" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">DQ</text>
+<text x="314" y="140" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#c46a12">master pulls low 500 µs</text>
+<text x="520.25" y="140" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#2f8a4a">device answers low:</text>
+<text x="520.25" y="153" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#2f8a4a">'I am here' (presence)</text>
+<text x="30" y="190" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1c2733">Write a 1</text>
+<polyline points="160,202 169.6,202 169.6,238 188.8,238 188.8,202 384,202" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="152" y="224" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">DQ</text>
+<text x="170" y="256" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">master pulls low for 6 µs, then lets go: this is a 1</text>
+<text x="170" y="270" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">the slot lasts 70 µs in total (dotted line)</text>
+<line x1="384" y1="196" x2="384" y2="246" stroke="#9aa5b1" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="30" y="300" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1c2733">Write a 0</text>
+<polyline points="160,312 169.6,312 169.6,348 361.6,348 361.6,312 384,312" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="152" y="334" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">DQ</text>
+<text x="170" y="366" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">master keeps the line low for 60 µs: this is a 0</text>
+<line x1="384" y1="306" x2="384" y2="356" stroke="#9aa5b1" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="30" y="385" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1c2733">Read a bit</text>
+<polyline points="160,397 169.6,397 169.6,433 188.8,433 188.8,397 384,397" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="152" y="419" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">DQ</text>
+<text x="170" y="451" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">master pulls low 6 µs, lets go, and looks at the line 13 µs after the start</text>
+<text x="170" y="465" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">the device keeps it low to answer 0, or leaves it high to answer 1</text>
+<line x1="384" y1="391" x2="384" y2="441" stroke="#9aa5b1" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="480" y="488" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#5c6670">Times are for the standard speed; the chip counts them in clocks (1 µs = 40 clocks at 40 MHz).</text>
+</svg>

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 348" width="960" height="348"><title>The four SPI modes</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b3a4a"/></marker></defs><rect x="0.75" y="0.75" width="958.5" height="346.5" rx="12" fill="#ffffff" stroke="#c9d1d9" stroke-width="1.5"/>
+<text x="20" y="28" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1c2733">The four SPI modes: two choices about the clock</text>
+<text x="20" y="46" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5c6670">CPOL: does the clock idle low (0) or high (1)?   CPHA: is data read on the first (0) or the second (1) clock edge?</text>
+<rect x="30" y="65" width="440" height="118" rx="6" fill="#ffffff" stroke="#2b3a4a" stroke-width="1.4"/>
+<text x="42" y="85" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1c2733">Mode 0: CPOL 0, CPHA 0</text>
+<text x="42" y="101" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">idles low, read on the rising edge</text>
+<polyline points="70,157 130,157 130,120 190,120 190,157 250,157 250,120 310,120 310,157 450,157" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="60" y="143" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="end" font-weight="bold" fill="#1c2733">SCLK</text>
+<circle cx="130" cy="138.5" r="5" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<circle cx="250" cy="138.5" r="5" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<rect x="490" y="65" width="440" height="118" rx="6" fill="#ffffff" stroke="#2b3a4a" stroke-width="1.4"/>
+<text x="502" y="85" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1c2733">Mode 1: CPOL 0, CPHA 1</text>
+<text x="502" y="101" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">idles low, read on the falling edge</text>
+<polyline points="530,157 590,157 590,120 650,120 650,157 710,157 710,120 770,120 770,157 910,157" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="520" y="143" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="end" font-weight="bold" fill="#1c2733">SCLK</text>
+<circle cx="650" cy="138.5" r="5" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<circle cx="770" cy="138.5" r="5" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<rect x="30" y="195" width="440" height="118" rx="6" fill="#ffffff" stroke="#2b3a4a" stroke-width="1.4"/>
+<text x="42" y="215" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1c2733">Mode 2: CPOL 1, CPHA 0</text>
+<text x="42" y="231" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">idles high, read on the falling edge</text>
+<polyline points="70,250 130,250 130,287 190,287 190,250 250,250 250,287 310,287 310,250 450,250" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="60" y="273" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="end" font-weight="bold" fill="#1c2733">SCLK</text>
+<circle cx="130" cy="268.5" r="5" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<circle cx="250" cy="268.5" r="5" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<rect x="490" y="195" width="440" height="118" rx="6" fill="#ffffff" stroke="#2b3a4a" stroke-width="1.4"/>
+<text x="502" y="215" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#1c2733">Mode 3: CPOL 1, CPHA 1</text>
+<text x="502" y="231" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">idles high, read on the rising edge</text>
+<polyline points="530,250 590,250 590,287 650,287 650,250 710,250 710,287 770,287 770,250 910,250" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="520" y="273" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="end" font-weight="bold" fill="#1c2733">SCLK</text>
+<circle cx="650" cy="268.5" r="5" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<circle cx="770" cy="268.5" r="5" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="480" y="336" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#5c6670">Blue dots: the moments data is read. Both sides must agree on the mode; the sensor's data sheet says which one it needs.</text>
+</svg>

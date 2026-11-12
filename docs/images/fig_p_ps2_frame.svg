@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330"><title>PS/2 frame</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b3a4a"/></marker></defs><rect x="0.75" y="0.75" width="958.5" height="328.5" rx="12" fill="#ffffff" stroke="#c9d1d9" stroke-width="1.5"/>
+<text x="20" y="28" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1c2733">One PS/2 byte: the key code 0x1C ('A') in an 11-bit frame</text>
+<text x="20" y="46" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5c6670">The keyboard sets DATA while CLK is high; the PC reads DATA at each falling edge of CLK.</text>
+<polyline points="90,100 109,100 109,140 147,140 147,100 185,100 185,140 223,140 223,100 261,100 261,140 299,140 299,100 337,100 337,140 375,140 375,100 413,100 413,140 451,140 451,100 489,100 489,140 527,140 527,100 565,100 565,140 603,140 603,100 641,100 641,140 679,140 679,100 717,100 717,140 755,140 755,100 793,100 793,140 831,140 831,100 869,100 869,140 907,140 907,100 945,100" fill="none" stroke="#2b3a4a" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="80" y="124" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">CLK</text>
+<polyline points="90,210 90,210 90,210 166,210 166,210 242,210 242,210 318,210 318,170 394,170 394,170 470,170 470,170 546,170 546,210 622,210 622,210 698,210 698,210 774,210 774,210 850,210 850,170 926,170 926,170 945,170" fill="none" stroke="#c46a12" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="80" y="194" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">DATA</text>
+<line x1="90" y1="84" x2="90" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="166" y1="84" x2="166" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="242" y1="84" x2="242" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="318" y1="84" x2="318" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="394" y1="84" x2="394" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="470" y1="84" x2="470" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="546" y1="84" x2="546" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="622" y1="84" x2="622" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="698" y1="84" x2="698" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="774" y1="84" x2="774" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="850" y1="84" x2="850" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="926" y1="84" x2="926" y2="222" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="128" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">start</text>
+<text x="128" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<circle cx="109" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="204" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">D0</text>
+<text x="204" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<circle cx="185" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="280" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">D1</text>
+<text x="280" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<circle cx="261" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="356" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">D2</text>
+<text x="356" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<circle cx="337" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="432" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">D3</text>
+<text x="432" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<circle cx="413" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="508" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">D4</text>
+<text x="508" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<circle cx="489" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="584" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">D5</text>
+<text x="584" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<circle cx="565" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="660" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">D6</text>
+<text x="660" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<circle cx="641" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="736" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">D7</text>
+<text x="736" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<circle cx="717" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="812" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">parity</text>
+<text x="812" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<circle cx="793" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="888" y="80" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">stop</text>
+<text x="888" y="238" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<circle cx="869" cy="140" r="4" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="480" y="272" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">● = the PC reads DATA here (falling edge of CLK).   Data bits: 0 0 1 1 1 0 0 0, least significant first = 0x1C.</text>
+<text x="480" y="292" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">Parity is 'odd': the nine bits D0 to parity must contain an odd number of ones (here three), so the parity bit is 0.</text>
+<text x="480" y="312" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">Timing: CLK low 40 µs, high 40 µs, so the keyboard clock is about 12.5 kHz.</text>
+</svg>

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330"><title>SWD read transaction</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b3a4a"/></marker></defs><rect x="0.75" y="0.75" width="958.5" height="328.5" rx="12" fill="#ffffff" stroke="#c9d1d9" stroke-width="1.5"/>
+<text x="20" y="28" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1c2733">One SWD read: the probe asks for a register, the target acknowledges and sends 32 bits</text>
+<text x="20" y="46" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5c6670">The same wire carries every field; a 'turnaround' bit is a pause while the other side takes over.</text>
+<rect x="40" y="110" width="58" height="64" rx="6" fill="#fde8d0" stroke="#c46a12" stroke-width="1.4"/>
+<text x="69" y="138.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">Start</text>
+<text x="69" y="151.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">1</text>
+<rect x="102" y="110" width="58" height="64" rx="6" fill="#fde8d0" stroke="#c46a12" stroke-width="1.4"/>
+<text x="131" y="145.333" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">APnDP</text>
+<rect x="164" y="110" width="58" height="64" rx="6" fill="#fde8d0" stroke="#c46a12" stroke-width="1.4"/>
+<text x="193" y="138.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">RnW</text>
+<text x="193" y="151.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">1=read</text>
+<rect x="226" y="110" width="62" height="64" rx="6" fill="#fde8d0" stroke="#c46a12" stroke-width="1.4"/>
+<text x="257" y="138.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">A2:3</text>
+<text x="257" y="151.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">2 bits</text>
+<rect x="292" y="110" width="58" height="64" rx="6" fill="#fde8d0" stroke="#c46a12" stroke-width="1.4"/>
+<text x="321" y="145.333" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">Parity</text>
+<rect x="354" y="110" width="58" height="64" rx="6" fill="#fde8d0" stroke="#c46a12" stroke-width="1.4"/>
+<text x="383" y="138.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">Stop</text>
+<text x="383" y="151.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">0</text>
+<rect x="416" y="110" width="58" height="64" rx="6" fill="#fde8d0" stroke="#c46a12" stroke-width="1.4"/>
+<text x="445" y="138.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">Park</text>
+<text x="445" y="151.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">1</text>
+<rect x="478" y="110" width="52" height="64" rx="6" fill="#eef1f4" stroke="#7b8794" stroke-width="1.4"/>
+<text x="504" y="139" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="9" text-anchor="middle" font-weight="bold" fill="#1c2733">Turn</text>
+<text x="504" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="9" text-anchor="middle" font-weight="normal" fill="#1c2733">around</text>
+<rect x="534" y="110" width="76" height="64" rx="6" fill="#dff3e3" stroke="#2f8a4a" stroke-width="1.4"/>
+<text x="572" y="138.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">ACK</text>
+<text x="572" y="151.833" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">3 bits</text>
+<rect x="614" y="110" width="190" height="64" rx="6" fill="#dff3e3" stroke="#2f8a4a" stroke-width="1.4"/>
+<text x="709" y="138.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">Data</text>
+<text x="709" y="152.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1c2733">32 bits</text>
+<rect x="808" y="110" width="52" height="64" rx="6" fill="#dff3e3" stroke="#2f8a4a" stroke-width="1.4"/>
+<text x="834" y="145.333" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#1c2733">Parity</text>
+<rect x="864" y="110" width="52" height="64" rx="6" fill="#eef1f4" stroke="#7b8794" stroke-width="1.4"/>
+<text x="890" y="139" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="9" text-anchor="middle" font-weight="bold" fill="#1c2733">Turn</text>
+<text x="890" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="9" text-anchor="middle" font-weight="normal" fill="#1c2733">around</text>
+<path d="M40,182 L40,189 L474,189 L474,182" fill="none" stroke="#c46a12" stroke-width="1.2"/>
+<text x="257" y="204" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#c46a12">Request: 8 bits from the probe</text>
+<path d="M534,182 L534,189 L860,189 L860,182" fill="none" stroke="#2f8a4a" stroke-width="1.2"/>
+<text x="697" y="204" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#2f8a4a">Reply: from the target</text>
+<text x="480" y="260" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">ACK: 001 = OK, 010 = WAIT (try again), 100 = FAULT. The probe checks the parity bit to see whether the data arrived intact.</text>
+<text x="480" y="280" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">A first step is always the same: read the 'DPIDR' register, which tells you what kind of chip you are talking to.</text>
+</svg>

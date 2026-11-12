@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330"><title>I2C write transaction</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b3a4a"/></marker></defs><rect x="0.75" y="0.75" width="958.5" height="328.5" rx="12" fill="#ffffff" stroke="#c9d1d9" stroke-width="1.5"/>
+<text x="20" y="28" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1c2733">One I2C write: 'device 0x50, store the byte 0xA5'</text>
+<text x="20" y="46" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5c6670">START, the address and a write bit, an acknowledge, the data byte, another acknowledge, STOP.</text>
+<polyline points="90,100 110.4,100 110.4,134 130.8,134 130.8,100 151.2,100 151.2,134 171.6,134 171.6,100 192,100 192,134 212.4,134 212.4,100 232.8,100 232.8,134 253.2,134 253.2,100 273.6,100 273.6,134 294,134 294,100 314.4,100 314.4,134 334.8,134 334.8,100 355.2,100 355.2,134 375.6,134 375.6,100 396,100 396,134 416.4,134 416.4,100 436.8,100 436.8,134 457.2,134 457.2,100 477.6,100 477.6,134 498,134 498,100 518.4,100 518.4,134 538.8,134 538.8,100 559.2,100 559.2,134 579.6,134 579.6,100 600,100 600,134 620.4,134 620.4,100 640.8,100 640.8,134 661.2,134 661.2,100 681.6,100 681.6,134 702,134 702,100 722.4,100 722.4,134 742.8,134 742.8,100 763.2,100 763.2,134 783.6,134 783.6,100 804,100 804,134 824.4,134 824.4,100 844.8,100 844.8,134 865.2,134 865.2,100 926.4,100" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<text x="82" y="121" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">SCL</text>
+<polyline points="90,160 100.2,160 100.2,194 110.4,194 110.4,160 151.2,160 151.2,194 192,194 192,160 232.8,160 232.8,194 273.6,194 273.6,194 314.4,194 314.4,194 355.2,194 355.2,194 396,194 396,194 436.8,194 436.8,194 477.6,194 477.6,160 518.4,160 518.4,194 559.2,194 559.2,160 600,160 600,194 640.8,194 640.8,194 681.6,194 681.6,160 722.4,160 722.4,194 763.2,194 763.2,160 804,160 804,194 844.8,194 844.8,194 885.6,194 885.6,160 926.4,160" fill="none" stroke="#c46a12" stroke-width="2" stroke-linejoin="round"/>
+<text x="82" y="181" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">SDA</text>
+<rect x="436.8" y="92" width="40.8" height="112" rx="0" fill="#dff3e3" stroke="none" stroke-width="1" opacity="0.9"/>
+<rect x="804" y="92" width="40.8" height="112" rx="0" fill="#dff3e3" stroke="none" stroke-width="1" opacity="0.9"/>
+<polyline points="90,100 110.4,100 110.4,134 130.8,134 130.8,100 151.2,100 151.2,134 171.6,134 171.6,100 192,100 192,134 212.4,134 212.4,100 232.8,100 232.8,134 253.2,134 253.2,100 273.6,100 273.6,134 294,134 294,100 314.4,100 314.4,134 334.8,134 334.8,100 355.2,100 355.2,134 375.6,134 375.6,100 396,100 396,134 416.4,134 416.4,100 436.8,100 436.8,134 457.2,134 457.2,100 477.6,100 477.6,134 498,134 498,100 518.4,100 518.4,134 538.8,134 538.8,100 559.2,100 559.2,134 579.6,134 579.6,100 600,100 600,134 620.4,134 620.4,100 640.8,100 640.8,134 661.2,134 661.2,100 681.6,100 681.6,134 702,134 702,100 722.4,100 722.4,134 742.8,134 742.8,100 763.2,100 763.2,134 783.6,134 783.6,100 804,100 804,134 824.4,134 824.4,100 844.8,100 844.8,134 865.2,134 865.2,100 926.4,100" fill="none" stroke="#2b3a4a" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="90,160 100.2,160 100.2,194 110.4,194 110.4,160 151.2,160 151.2,194 192,194 192,160 232.8,160 232.8,194 273.6,194 273.6,194 314.4,194 314.4,194 355.2,194 355.2,194 396,194 396,194 436.8,194 436.8,194 477.6,194 477.6,160 518.4,160 518.4,194 559.2,194 559.2,160 600,160 600,194 640.8,194 640.8,194 681.6,194 681.6,160 722.4,160 722.4,194 763.2,194 763.2,160 804,160 804,194 844.8,194 844.8,194 885.6,194 885.6,160 926.4,160" fill="none" stroke="#c46a12" stroke-width="2" stroke-linejoin="round"/>
+<line x1="110.4" y1="92" x2="110.4" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="151.2" y1="92" x2="151.2" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="192" y1="92" x2="192" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="232.8" y1="92" x2="232.8" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="273.6" y1="92" x2="273.6" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="314.4" y1="92" x2="314.4" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="355.2" y1="92" x2="355.2" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="396" y1="92" x2="396" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="436.8" y1="92" x2="436.8" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="477.6" y1="92" x2="477.6" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="518.4" y1="92" x2="518.4" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="559.2" y1="92" x2="559.2" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="600" y1="92" x2="600" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="640.8" y1="92" x2="640.8" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="681.6" y1="92" x2="681.6" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="722.4" y1="92" x2="722.4" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="763.2" y1="92" x2="763.2" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="804" y1="92" x2="804" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<line x1="844.8" y1="92" x2="844.8" y2="204" stroke="#c9d1d9" stroke-width="1" stroke-dasharray="3 3"/>
+<text x="100.2" y="82" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#b03a3a">START</text>
+<text x="255.2" y="82" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">address 0x50 = 1010000</text>
+<text x="416.4" y="82" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">W</text>
+<text x="457.2" y="218" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#2f8a4a">ACK</text>
+<text x="824.4" y="218" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#2f8a4a">ACK</text>
+<text x="640.8" y="82" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">data 0xA5 = 10100101</text>
+<text x="885.6" y="82" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="bold" fill="#b03a3a">STOP</text>
+<text x="130.8" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<text x="171.6" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="212.4" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<text x="253.2" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="294" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="334.8" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="375.6" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="416.4" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="457.2" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="498" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<text x="538.8" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="579.6" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<text x="620.4" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="661.2" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="702" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<text x="742.8" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="783.6" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">1</text>
+<text x="824.4" y="151" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#c46a12">0</text>
+<text x="480" y="252" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">SDA only changes while SCL is low, and is read while SCL is high. START and STOP are the two exceptions:</text>
+<text x="480" y="270" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">START = SDA falls while SCL is high.   STOP = SDA rises while SCL is high.</text>
+<text x="480" y="300" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#2f8a4a">ACK: the receiver pulls SDA low during the 9th clock to say 'got it'.</text>
+</svg>

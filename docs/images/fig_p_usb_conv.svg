@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 610" width="960" height="610"><title>USB enumeration conversation</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b3a4a"/></marker></defs><rect x="0.75" y="0.75" width="958.5" height="608.5" rx="12" fill="#ffffff" stroke="#c9d1d9" stroke-width="1.5"/>
+<text x="20" y="28" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1c2733">Use case: the chip pretends to be a keyboard; this is the conversation with the PC</text>
+<text x="20" y="46" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5c6670">Enumeration: when a USB device is plugged in, the host asks it who it is, gives it an address, and switches it on.</text>
+<rect x="90" y="62" width="160" height="34" rx="6" fill="#eef1f4" stroke="#7b8794" stroke-width="1.4"/>
+<text x="170" y="83" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#1c2733">Host (the PC)</text>
+<rect x="690" y="62" width="200" height="34" rx="6" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="790" y="82.6667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">Device (the chip, a keyboard)</text>
+<line x1="170" y1="96" x2="170" y2="580" stroke="#9aa5b1" stroke-width="1.4" stroke-dasharray="4 3"/>
+<line x1="790" y1="96" x2="790" y2="580" stroke="#9aa5b1" stroke-width="1.4" stroke-dasharray="4 3"/>
+<circle cx="40" cy="124" r="11" fill="#fff3c4" stroke="#b08a00" stroke-width="1.4"/>
+<text x="40" y="128" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">1</text>
+<line x1="176" y1="122" x2="784" y2="122" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="116" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">Bus reset: 'wake up, start from scratch'</text>
+<circle cx="40" cy="200" r="11" fill="#fff3c4" stroke="#b08a00" stroke-width="1.4"/>
+<text x="40" y="204" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">2</text>
+<line x1="176" y1="198" x2="784" y2="198" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="192" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">GET_DESCRIPTOR: 'who are you?'</text>
+<line x1="784" y1="216" x2="176" y2="216" stroke="#2f8a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="234" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#2f8a4a">'I am a keyboard (USB 1.1)'</text>
+<circle cx="40" cy="276" r="11" fill="#fff3c4" stroke="#b08a00" stroke-width="1.4"/>
+<text x="40" y="280" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">3</text>
+<line x1="176" y1="274" x2="784" y2="274" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="268" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">SET_ADDRESS 7: 'you are device number 7'</text>
+<line x1="784" y1="292" x2="176" y2="292" stroke="#2f8a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="310" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#2f8a4a">OK</text>
+<circle cx="40" cy="352" r="11" fill="#fff3c4" stroke="#b08a00" stroke-width="1.4"/>
+<text x="40" y="356" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">4</text>
+<line x1="176" y1="350" x2="784" y2="350" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="344" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">GET_DESCRIPTOR (configuration): 'what can you do?'</text>
+<line x1="784" y1="368" x2="176" y2="368" stroke="#2f8a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="386" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#2f8a4a">'one keyboard interface'</text>
+<circle cx="40" cy="428" r="11" fill="#fff3c4" stroke="#b08a00" stroke-width="1.4"/>
+<text x="40" y="432" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">5</text>
+<line x1="176" y1="426" x2="784" y2="426" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="420" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">SET_CONFIGURATION 1: 'get ready to work'</text>
+<line x1="784" y1="444" x2="176" y2="444" stroke="#2f8a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="462" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#2f8a4a">OK</text>
+<circle cx="40" cy="504" r="11" fill="#fff3c4" stroke="#b08a00" stroke-width="1.4"/>
+<text x="40" y="508" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">6</text>
+<line x1="176" y1="502" x2="784" y2="502" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="496" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">Every few ms: IN endpoint 1: 'any key pressed?'</text>
+<line x1="784" y1="520" x2="176" y2="520" stroke="#2f8a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="480" y="538" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#2f8a4a">'no' (NAK)  or  'key a' (report)</text>
+<text x="480" y="598" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#5c6670">After step 5 the keyboard is working. Real keyboards are polled over and over; the chip answers each poll with the current key report.</text>
+</svg>

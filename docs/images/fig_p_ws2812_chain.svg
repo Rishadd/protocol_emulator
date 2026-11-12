@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="960" height="330"><title>WS2812 LED strip</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b3a4a"/></marker></defs><rect x="0.75" y="0.75" width="958.5" height="328.5" rx="12" fill="#ffffff" stroke="#c9d1d9" stroke-width="1.5"/>
+<text x="20" y="28" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1c2733">Use case: a strip of colour LEDs on one data wire</text>
+<text x="20" y="46" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5c6670">Each LED keeps the first colour it is sent, and passes everything after it on to the next LED.</text>
+<rect x="30" y="130" width="150" height="70" rx="6" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="105" y="161.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">Protocol emulator</text>
+<text x="105" y="175.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1c2733">uio[0]</text>
+<line x1="180" y1="165" x2="270" y2="165" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="270" y="130" width="150" height="70" rx="6" fill="#fbdcdc" stroke="#b03a3a" stroke-width="1.4"/>
+<text x="345" y="161.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">LED 1</text>
+<text x="345" y="175.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1c2733">DIN  →  DOUT</text>
+<rect x="490" y="130" width="150" height="70" rx="6" fill="#dff3e3" stroke="#2f8a4a" stroke-width="1.4"/>
+<text x="565" y="161.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">LED 2</text>
+<text x="565" y="175.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1c2733">DIN  →  DOUT</text>
+<rect x="710" y="130" width="150" height="70" rx="6" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="785" y="161.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">LED 3</text>
+<text x="785" y="175.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1c2733">DIN  →  DOUT</text>
+<line x1="420" y1="165" x2="490" y2="165" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<line x1="640" y1="165" x2="710" y2="165" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)"/>
+<text x="30" y="94" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="bold" fill="#1c2733">Data sent:</text>
+<rect x="190" y="76" width="220" height="32" rx="6" fill="#fbdcdc" stroke="#b03a3a" stroke-width="1.4"/>
+<text x="300" y="95.3333" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">LED 1's colour (24 bits)</text>
+<rect x="414" y="76" width="220" height="32" rx="6" fill="#dff3e3" stroke="#2f8a4a" stroke-width="1.4"/>
+<text x="524" y="95.3333" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">LED 2's colour (24 bits)</text>
+<rect x="638" y="76" width="220" height="32" rx="6" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="748" y="95.3333" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#1c2733">LED 3's colour (24 bits)</text>
+<text x="345" y="232" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#5c6670">LED 1 keeps its 24 bits</text>
+<text x="565" y="232" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#5c6670">LED 2 keeps the next 24</text>
+<text x="785" y="232" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="middle" font-weight="normal" fill="#5c6670">LED 3 keeps the next 24</text>
+<text x="480" y="280" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">Afterwards the line stays low for more than 50 µs: that is the signal 'now show your colour'.</text>
+<text x="480" y="300" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">Each colour is 3 bytes: green, red, blue (brightness 0 to 255 each). 255, 255, 255 is white.</text>
+</svg>

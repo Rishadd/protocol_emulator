@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 260" width="960" height="260"><title>PS/2 use case</title><defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b3a4a"/></marker></defs><rect x="0.75" y="0.75" width="958.5" height="258.5" rx="12" fill="#ffffff" stroke="#c9d1d9" stroke-width="1.5"/>
+<text x="20" y="28" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="14" text-anchor="start" font-weight="bold" fill="#1c2733">Use case: the chip behaves like a keyboard connected to an old PC</text>
+<text x="20" y="46" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5c6670">Two wires, both open-drain with pull-ups. The keyboard makes the clock; the PC can say 'wait' by holding it low.</text>
+<rect x="40" y="80" width="250" height="100" rx="6" fill="#dbe8fb" stroke="#2a5db0" stroke-width="1.4"/>
+<text x="165" y="119.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">Protocol emulator</text>
+<text x="165" y="133.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1c2733">(acts as the keyboard)</text>
+<text x="165" y="147.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1c2733">uio[0] CLK, uio[1] DATA</text>
+<rect x="670" y="80" width="250" height="100" rx="6" fill="#eef1f4" stroke="#7b8794" stroke-width="1.4"/>
+<text x="795" y="126.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">PC (the host)</text>
+<text x="795" y="140.667" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#1c2733">reads the key codes</text>
+<line x1="290" y1="115" x2="670" y2="115" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text x="480" y="107" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">CLK</text>
+<line x1="290" y1="145" x2="670" y2="145" stroke="#2b3a4a" stroke-width="1.6" marker-end="url(#ah)" marker-start="url(#ah)"/>
+<text x="480" y="137" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="bold" fill="#1c2733">DATA</text>
+<text x="480" y="230" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">Press the key 'A': the keyboard sends the code 1C. Let go: it sends F0 1C ('released').</text>
+</svg>
