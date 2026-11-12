@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build docs/USER_GUIDE.html from docs/USER_GUIDE.md (no dependencies):  python3 docs/build_user_guide.py
 One self-contained HTML file: a fixed contents sidebar (clickable, follows the scroll position, filterable), the full contents list under the "Contents"
-heading, tables, code blocks, links, and a highlighted style for the [PLACEHOLDER] markers. Edit the Markdown, never the HTML."""
+heading, tables, code blocks, links, and a highlighted style for the [PLACEHOLDER] markers. Edit the Markdown, never the HTML. Supports headings, paragraphs, bullet and numbered lists, tables, code blocks, quotes, figures."""
 import base64
 import html
 import mimetypes
@@ -114,6 +114,23 @@ def parse(md):
             body.append(f"<blockquote>{inline(' '.join(q))}</blockquote>")
             i = j
             continue
+        if re.match(r"^\d+\. ", ln):
+            j, items = i, []
+            while j < len(lines):
+                mm = re.match(r"^\d+\. (.*)", lines[j])
+                if mm:
+                    items.append(mm.group(1))
+                    j += 1
+                elif lines[j].startswith("   ") and lines[j].strip() and items:
+                    items[-1] += " " + lines[j].strip()
+                    j += 1
+                elif not lines[j].strip() and j + 1 < len(lines) and re.match(r"^\d+\. ", lines[j + 1]):
+                    j += 1
+                else:
+                    break
+            body.append("<ol>" + "".join(f"<li>{inline(x)}</li>" for x in items) + "</ol>")
+            i = j
+            continue
         if ln.startswith("- "):
             j, items = i, []
             while j < len(lines) and (lines[j].startswith("- ") or (lines[j].startswith("  ") and lines[j].strip() and items)):
@@ -129,7 +146,7 @@ def parse(md):
             i += 1
             continue
         j, para = i, []
-        while j < len(lines) and lines[j].strip() and not re.match(r"^(#{1,4} |```|\||> |- )", lines[j]):
+        while j < len(lines) and lines[j].strip() and not re.match(r"^(#{1,4} |```|\||> |- |\d+\. )", lines[j]):
             para.append(lines[j].strip())
             j += 1
         if not para:
