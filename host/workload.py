@@ -312,7 +312,7 @@ def combo_case(name, spi_mode=0, spi_bits=8, spi_lsb=0, h=4, khz=400, extra=None
         elif p[0] == "END":
             END = dict(x.split("=") for x in p[1:])
     old = st.CLK
-    st.CLK = 20                                         # the combo tb runs at 50 MHz
+    st.CLK = 1e9 / float(os.environ.get("PROTO_FCLK", "50e6"))     # ns per clock of the combo tb (20 at 50 MHz)
     try:
         errs, sst = st.check(dict(P=P, S=[], R=R0, END={}), 0, spi_mode, spi_bits, spi_lsb, hv, hv, sv, h=h)
     finally:

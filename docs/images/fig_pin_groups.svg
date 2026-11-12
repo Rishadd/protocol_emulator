@@ -3,7 +3,7 @@
 <text x="410.0" y="215.6" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="16" text-anchor="middle" font-weight="bold" fill="#1c2733">Protocol emulator</text>
 <line x1="240" y1="90" x2="280" y2="90" stroke="#2b3a4a" stroke-width="1.6"/>
 <text x="236" y="94" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">clk</text>
-<text x="24" y="94" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">system clock, up to 50 MHz</text>
+<text x="24" y="94" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">system clock, 40 MHz</text>
 <line x1="240" y1="122" x2="280" y2="122" stroke="#2b3a4a" stroke-width="1.6"/>
 <text x="236" y="126" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#1c2733">rst_n</text>
 <text x="24" y="126" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="10" text-anchor="start" font-weight="normal" fill="#5c6670">reset, active low</text>
