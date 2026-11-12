@@ -11,6 +11,7 @@ import uart_rx_workload as rxw
 import uart_workload as uw
 
 CPB, BAUD, NS = 434, 115200, rxw.CYC_NS
+F_CLK = 50_000_000                  # the DE0-Nano duplex top and the committed hex files are a 50 MHz design: this suite stays at 50 MHz
 BUILD = os.path.join(uw.ROOT, "build", "duplex")
 PROGS = [f"+{k}={os.path.join(uw.ROOT, 'src', 'fpga', f)}"
          for k, f in (("TXPROG", "uart_tx_prog.hex"), ("RXPROG", "uart_rx_prog.hex"))]
@@ -27,7 +28,7 @@ def compile_tb():
 
 
 def run(vvp, tag, payload, gaps, err=0.0, jitter=0, seed=1):
-    bit_ns = uw.F_CLK / BAUD * NS * (1 + err / 100)
+    bit_ns = F_CLK / BAUD * NS * (1 + err / 100)
     edges, starts, end = rxw.make_edges(payload, gaps, bit_ns, random.Random(seed), jitter)
     ef, of = (os.path.join(BUILD, f"{tag}_{x}.txt") for x in ("edges", "out"))
     with open(ef, "w") as f:
@@ -42,7 +43,7 @@ def run(vvp, tag, payload, gaps, err=0.0, jitter=0, seed=1):
         elif p[0] == "T": tc.append(int(p[1]) // NS); tl.append(int(p[2]))
         else: st = dict(kv.split("=") for kv in p[1:])
     wf = uw.Waveform(tc, tl)
-    frames = uw.decode(wf, uw.F_CLK / BAUD, wf.first_high())
+    frames = uw.decode(wf, F_CLK / BAUD, wf.first_high())
     echo = bytes(f[1] for f in frames)
     framing = all(f[2] and f[3] for f in frames)
     exact, _ = uw.check_exact(wf, frames, payload, CPB)

@@ -291,6 +291,7 @@ def combo_case(name, spi_mode=0, spi_bits=8, spi_lsb=0, h=4, khz=400, extra=None
         args.append(f"+{k}={fn}")
     args += [f"+{k}={v}" for k, v in dict(extra or {}, **(stretch or {})).items()]
     vvp = it.compile_tb("tb_combo_chip", 1)
+    args.append(f"+HALFNS={0.5e9 / float(os.environ.get('PROTO_FCLK', '50e6')):g}")        # tb_combo_chip: 20 ns clock unless told otherwise
     rr = subprocess.run(["vvp", "-n", vvp, *args], capture_output=True, text=True)
     if rr.returncode or "ERROR" in rr.stdout:
         raise RuntimeError(rr.stdout + rr.stderr)
