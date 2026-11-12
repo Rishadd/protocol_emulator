@@ -792,15 +792,67 @@ The decision is made against the status at the start of the frame, so there is n
 
 The protected format exists for hosts that talk to the chip across cables and connectors, where a bit can flip. It adds three guarantees: a damaged frame never executes, a lost frame can never be overtaken by a later one, and a retried frame never executes twice.
 
+A v2 frame is always exactly 12 bytes in each direction. The host's bytes (what the chip receives on `MOSI`) are the **request**; the chip's bytes (on `MISO`, at the same moment) are the **reply**. Multi-byte fields are *little endian* (the low byte comes first), except the CRC, which is sent high byte first.
+
+**The request (host to chip):**
+
+| Byte | Field | Meaning |
+|---|---|---|
+| 0 | `op` | `0x80` NOP, `0x81` WRITE, `0x82` READ |
+| 1 | `seq` | sequence number of this command (4.5, "Exactly once, in order") |
+| 2 to 3 | `address` | register address, low byte first |
+| 4 to 7 | `payload` | the value to write (ignored for READ and NOP), low byte first |
+| 8 to 9 | reserved | must be zero, otherwise the frame is refused |
+| 10 to 11 | `CRC-16` | over bytes 0 to 9, high byte first |
+
+**The reply (chip to host):**
+
+| Byte | Field | Meaning |
+|---|---|---|
+| 0 | `STATUS` | the STATUS byte of 4.3 |
+| 1 | last accepted `seq` | the sequence number of the last command the chip accepted |
+| 2 | result `seq` | the sequence number of the command this result belongs to |
+| 3 | result code | 0 OK, 1 BUSY, 2 bad address, 3 bad value, 4 not allowed, 6 bad op |
+| 4 to 5 | result address | the register address the result belongs to, low byte first |
+| 6 to 9 | result data | the value read (or 0), low byte first |
+| 10 to 11 | `CRC-16` | over bytes 0 to 9, high byte first |
+
+**A worked example.** Reading the ID register takes two frames, because the result of a command arrives in the *next* frame (explained below). These are the real bytes from the chip, in hexadecimal.
+
+Frame 1, the READ of the ID register (address `0x0000`), command number 1:
+
 ```
- byte        0     1     2   3        4   5   6   7        8   9        10   11
- MOSI        op    seq   address      payload                reserved     CRC-16 of bytes 0..9
-                         (low, high)  (low byte first)       (zero)       (high byte first)
- MISO        STATUS  seq of    seq of   result   address of   result data           CRC-16 of bytes 0..9
-                     the last  the      code     the result   (low byte first)
-                     accepted  result
-                     command
+MOSI  82 01 00 00 00 00 00 00 00 00 30 A4
+      |  |  |---| |-----------| |---| |---|
+      |  |  addr  payload       rsvd  CRC-16 = 0x30A4
+      |  seq = 1
+      op = 0x82 (READ)
+
+MISO  80 00 00 00 00 00 00 00 00 00 05 0D
+      |  |  |  |  |---| |-----------| |---|
+      |  |  |  |  addr  result data   CRC-16 = 0x050D
+      |  |  |  result code 0
+      |  |  result seq 0 (no result yet)
+      |  last accepted seq 0 (before this frame)
+      STATUS 0x80 (alive)
 ```
+
+The reply to frame 1 carries nothing yet: the chip has only just received the command. Frame 2, a NOP (sequence number 2) that fetches the result:
+
+```
+MOSI  80 02 00 00 00 00 00 00 00 00 C3 6A      op = 0x80 (NOP), seq = 2
+
+MISO  80 01 01 00 00 00 31 4D 45 50 04 90
+      |  |  |  |  |---| |-----------| |---|
+      |  |  |  |  addr  result data   CRC-16 = 0x0490
+      |  |  |  result code 0 (OK)
+      |  |  result seq 1: this is the answer to command 1
+      |  last accepted seq 1
+      STATUS 0x80
+```
+
+The result data bytes `31 4D 45 50` are the value `0x50454D31` ("PEM1") written low byte first. The library builds and checks all of this for you (`read2`, `write2`); the example is for people writing their own host.
+
 
 The CRC is CRC-16/CCITT-FALSE: polynomial `0x1021`, initial value `0xFFFF`, no bit reflection, no final XOR. The chip also protects what it sends, so the host can detect a corrupted reply.
 
