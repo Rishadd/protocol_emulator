@@ -1197,22 +1197,67 @@ The instructions fall into five groups:
 
 ### 7.2 Timing rules
 
-These rules are the foundation of all protocol firmware. They are exact, not approximate.
+An engine has no caches, interrupts or arbitration, so the time an instruction takes is fixed by the instruction alone. This section states the rules exactly; every protocol program in this manual is built from them. A *clock* here means one period of the system clock (25 ns at 40 MHz).
 
-1. **Every instruction commits its effect in its first clock.** A pin change, a register write, a flag update happens in the clock in which the instruction begins executing.
-2. **A non-timed instruction takes exactly one clock.** This includes jumps, taken or not taken.
-3. **`WAIT d`, `OUT1 d` and `IN1 d` take exactly `d + 1` clocks.** With `d = 0` they take one clock. The effect (pin change, sample) happens in the first of those clocks; the remaining `d` clocks are a pure delay.
-4. **A blocking instruction** (`PULL`, `PUSH`, `PUSHI`, `WAITH`, `WAITL`, `RGET` from an empty TX FIFO, `RPUT` to a full RX FIFO) holds the program counter with no side effect until its condition is true, then behaves as a one-clock instruction. A blocked instruction costs a variable time; it is used where the protocol is *supposed* to wait.
-5. **Pin outputs change at the end of the commit clock; pin inputs seen by the program are two clocks old.** The input synchroniser (2.2) delays every input by two clocks, so `IN1` and `WAITH` observe the pad as it was two clocks earlier.
-6. **Reset releases every pin and empties both FIFOs.**
+**At a glance**
 
-**Consequence for bit-banging.** A bit produced by `OUT1 d` followed by a `DJNZ` loop-back has a period of `(d + 1) + 1 = d + 2` clocks (the `OUT1` plus the one-clock `DJNZ`). A bit produced by `SETH`, `WAIT d`, `SETLO`, `WAIT d` has a period of `2(d + 2)` clocks. In general:
+| Kind of instruction | Instructions | Clocks |
+|---|---|---|
+| Ordinary | `NOP`, `JMP`, `JPH`, `JPL`, `JPO`, `JCC`, `SETL`, `DJNZ`, `SETH`, `SETLO`, `DIRO`, `DIRI`, `CFG`, `LDI`, `ALU`, `RGET`, `RPUT`, `CRC`, `LINE`, `TSTAMP`, `REGION` | 1 |
+| Timed | `WAIT d`, `OUT1 d`, `IN1 d` | `d + 1` |
+| Timed from a register | `WAITR rs` | `R[rs] + 1` |
+| Blocking | `PULL`, `PUSH`, `PUSHI`, `WAITH`, `WAITL`, and `RGET TXF` or `RPUT RXF` when the FIFO is empty or full | 1 plus the time spent waiting |
+
+Two details: a jump takes one clock whether or not it jumps, and an `RGET rd, CRC` placed directly after a `CRC` instruction takes two clocks (7.7).
+
+**The rules**
+
+1. **An instruction takes effect in the clock in which it executes.** A pin change, a register write or a flag update happens in the first clock of the instruction, not at its end.
+2. **An ordinary instruction takes exactly one clock.** The next instruction executes in the next clock.
+3. **`WAIT d`, `OUT1 d` and `IN1 d` take exactly `d + 1` clocks.** The effect (the pin change of `OUT1`, the sample of `IN1`) happens in the first of those clocks; the other `d` clocks are a pure delay. With `d = 0` the instruction takes one clock.
+4. **A blocking instruction waits without side effects.** It holds the program counter until its condition is true and then takes its one clock. Its duration is therefore variable, which is what you want where a protocol is supposed to wait (for a byte from the host, for a start bit).
+5. **A pin output is on the pad from the end of the clock in which the instruction executed.** The next instruction's clock is the first one in which the pad shows the new level.
+6. **A pin input is two clocks old.** The input synchroniser (2.2) delays every input by two clocks, so an instruction that executes in clock `T` (`IN1`, `WAITH`, `JPH`, and so on) sees the pad as it was in clock `T - 2`. A signal that changes in clock `t` can be seen from clock `t + 2` on.
+7. **Reset releases every pin and empties both FIFOs.**
+
+**Counting clocks: an example**
+
+Take this fragment, with `d = 3`:
 
 ```
-d = clocks_per_bit - (number of one-clock instructions in the bit loop) - 1
+SETH  0          ; pin high
+WAIT  3          ; hold for 3 + 1 = 4 clocks
+SETLO 0          ; pin low
 ```
 
-For example, a UART at 115200 baud and 40 MHz needs 347 clocks per bit; a bit loop of `OUT1 d` + `DJNZ` contains one one-clock instruction, so `d = 347 - 1 - 1 = 345`. Chapter 8 develops this in detail.
+| Clock | Executing | Pad level in this clock |
+|---|---|---|
+| 1 | `SETH 0` | low (the change appears at the end of the clock) |
+| 2 | `WAIT 3` (first of 4) | high |
+| 3 | `WAIT 3` | high |
+| 4 | `WAIT 3` | high |
+| 5 | `WAIT 3` (last) | high |
+| 6 | `SETLO 0` | high (the change appears at the end of the clock) |
+| 7 | next instruction | low |
+
+The pad is high for clocks 2 to 6: **five clocks, which is `d + 2`**. The extra 1 is the clock of `SETH` itself: a `SETH`/`WAIT d` pair holds a level for `d + 2` clocks, counted from one pin instruction to the next.
+
+**From timing to bit loops**
+
+Protocols repeat one pattern per bit, so the quantity you design is the length of the loop that produces one bit. Two shapes cover most cases:
+
+| Loop | Length in clocks |
+|---|---|
+| `OUT1 d` followed by `DJNZ` back to it | `(d + 1) + 1 = d + 2` |
+| a level set by a one-clock instruction followed by `WAIT d` (`SETH` or `SETLO`, then `WAIT d`) | `1 + (d + 1) = d + 2` |
+
+Both give the same rule. If the loop contains `n` one-clock instructions besides its one timed instruction, the length is `d + 1 + n`, so for a wanted length of `clocks_per_bit`:
+
+```
+d = clocks_per_bit - n - 1          (n = one-clock instructions in the loop)
+```
+
+Example: a UART at 115200 baud and 40 MHz needs 347 clocks per bit (`40e6 / 115200 = 347.2`, rounded). The data-bit loop is `OUT1 d` plus `DJNZ`: `n = 1`, so `d = 347 - 1 - 1 = 345`. The start bit is `SETLO` plus `WAIT d`: also `n = 1`, so also `d = 345`. Chapter 8 builds the whole transmitter from this.
 
 ![The timing of several instructions.](images/fig_instruction_timing.svg)
 
