@@ -290,9 +290,47 @@ python host/usb_test.py rtl                # USB enumeration on the chip&#x27;s 
 python host/eth_test.py                    # 10BASE-T transmit</code></pre>
 <p>Each ends with a line <code>RESULT &lt;name&gt;: PASS (...)</code>.</p>
 <h3 id="3-13-the-working-sequence-for-a-new-protocol"><a class="anchor" href="#3-13-the-working-sequence-for-a-new-protocol">#</a>3.13 The working sequence for a new protocol</h3>
-<p>Once the chip answers, this is the sequence you follow for every protocol, the one from chapter 9 or your own. Each step is a few minutes of work.</p>
-<p>1. <strong>Write the pin plan</strong> (5.8): which logical pin is which signal, which pad it goes to, which pads are open-drain. 2. <strong>Get the firmware.</strong> For a recipe: run its generator to see the program (<code>python host/spi_prog.py</code>, <code>python host/i2c_prog.py --khz 400</code>, and so on) with <code>PROTO_FCLK</code> set (3.6). For your own protocol: write it with the assembler (chapter 8), starting from the closest recipe. 3. <strong>Run it in simulation</strong> against a model: use the matching <code>*_test.py</code> script, or <code>proto_lib.run</code> with your program (8.3), and read the decoded waveform. Fix timing here; it is cheap. 4. <strong>Connect the hardware</strong>: the host (3.7), the target device, pull-ups for open-drain lines, level shifters where needed. 5. <strong>Check the link</strong> (3.10): STATUS, ID, scratch register. 6. <strong>Claim the pads.</strong> One <code>chip.claim_pad(...)</code> per pad (open-drain with <code>od=True</code>), and <code>chip.select_input(...)</code> for inputs that are not on the default pad. 7. <strong>Load and start.</strong> Build the <code>Image</code>, <code>plan</code> it, <code>chip.start(eng, img)</code>. Queue the first data with <code>send_words</code> if the protocol begins with data from the host. 8. <strong>Watch the pins.</strong> With an external logic analyser or the chip&#x27;s own (chapter 11): <code>python host/la_capture.py --port COM5 --trig rise --chan 0 --post-words 40 --out capture.vcd --gtkwave</code>. 9. <strong>Exchange data</strong>: <code>send_words</code>, <code>recv_words</code> or <code>pop_rx</code>; check <code>STATUS</code>, <code>CTRL</code>, <code>VIOL</code>, <code>IRQ</code> if something is odd (13.4). 10. <strong>Stop cleanly</strong>: <code>chip.stop(eng)</code> releases the engine&#x27;s pins; then you can load something else.</p>
-<p>If a step fails, chapter 13 says where to look. To repeat the whole verification of the design (not needed to use the chip), see chapter 14 and Appendix E.</p>
+<p>Once the chip answers, the same ten steps take you from an idea to a running protocol, whether it is one of the recipes in chapter 9 or your own. They fall into four phases. The first phase needs no hardware, which is why it comes first: timing mistakes are cheap to fix in simulation and expensive on a bench.</p>
+<div class='tw'><table><thead><tr><th>Phase</th><th>Steps</th><th>Where you work</th></tr></thead><tbody><tr><td>A. Prepare</td><td>1 to 3</td><td>on the PC, in simulation</td></tr><tr><td>B. Connect</td><td>4 and 5</td><td>on the bench</td></tr><tr><td>C. Run</td><td>6 to 9</td><td>on the bench, from Python</td></tr><tr><td>D. Finish</td><td>10</td><td>on the bench</td></tr></tbody></table></div>
+<p>Each step below says what to do, the command or code, and what you should see. The running example is the UART transmitter of section 8.2, sending text to a terminal program.</p>
+<p><strong>Phase A. Prepare (simulation only)</strong></p>
+<p><em>Step 1. Write the pin plan</em> (section 5.8). Decide which logical pin is which signal, which pad carries it, and which pads are open-drain. For the example: UART transmit is logical pin <code>L0</code>, on pad <code>uio[0]</code>, push-pull.</p>
+<p><em>Step 2. Get the firmware.</em> For a protocol of chapter 9, run its generator to look at the program, with the clock set (3.6):</p>
+<pre><code>python host/spi_prog.py
+python host/i2c_prog.py --khz 400</code></pre>
+<p>For your own protocol, write the program with the assembler (chapter 8), starting from the closest recipe. For the example, the program is <code>uart_tx(345)</code> of section 8.2: 115200 baud at 40 MHz means 347 clocks per bit, so <code>d = 345</code>.</p>
+<p><em>Step 3. Run it in simulation and read the waveform</em> (section 8.3). Either run the protocol&#x27;s own test script (<code>python host/spi_test.py</code>, whose last line reads <code>RESULT ... PASS</code>), or run your program with <code>proto_lib.run</code> and decode the pad. For the example:</p>
+<pre><code>import os, sys
+os.environ[&quot;PROTO_FCLK&quot;] = &quot;40e6&quot;; os.environ[&quot;PROTO_CHIP&quot;] = &quot;1&quot;; os.environ[&quot;PROTO_SHARED&quot;] = &quot;1&quot;
+sys.path.insert(0, &quot;host&quot;)
+import proto_lib as pl
+
+words = uart_tx(345).words_at(0)
+log = pl.run(&quot;my_uart&quot;, progs={0: words}, htx={0: [0x48, 0x69]}, dur_ns=400_000)
+print(pl.uart_decode(pl.timeline(log[&quot;P&quot;], 0), 347 * 25))    # the two bytes decoded from the pad</code></pre>
+<p>You should see two entries of the form <code>(time_ns, byte, stop_ok, edges_ok)</code>:</p>
+<pre><code>[(22796, 72, True, True), (109621, 105, True, True)]</code></pre>
+<p>The bytes are printed in decimal: 72 is <code>0x48</code> (&quot;H&quot;) and 105 is <code>0x69</code> (&quot;i&quot;). <code>stop_ok</code> means the stop bit was high, and <code>edges_ok</code> means every edge of the frame lies on the bit grid. If a byte is wrong or either flag is <code>False</code>, the timing or the framing is wrong: fix the program now.</p>
+<p><strong>Phase B. Connect</strong></p>
+<p><em>Step 4. Connect the hardware.</em> Connect the host to the chip (3.7), then the target device. For the example, connect a USB-serial adapter&#x27;s receive pin to <code>uio[0]</code> and its ground to the chip&#x27;s ground, and open a terminal program at 115200 baud, 8 data bits, no parity, 1 stop bit. Add pull-up resistors for every open-drain line and level shifters wherever a signal is not 3.3 V.</p>
+<p><em>Step 5. Check the link</em> (section 3.10): STATUS <code>0x80</code>, the ID, and the scratch register. Do not go further until all three are right.</p>
+<p><strong>Phase C. Run</strong></p>
+<p><em>Step 6. Claim the pads.</em> One <code>claim_pad</code> call per output pad (with <code>od=True</code> for open-drain), and <code>select_input</code> for any input that is not on the default pad (chapter 5). For the example:</p>
+<pre><code>chip.claim_pad(0, 0)            # uio[0] belongs to engine 0 and carries its logical pin 0</code></pre>
+<p><em>Step 7. Load and start.</em> Build the image, check the layout with <code>plan</code>, and start the engine:</p>
+<pre><code>img = Image.from_asm(&quot;uart_tx&quot;, uart_tx(345), origin=0)
+plan([img])
+chip.start(0, img)</code></pre>
+<p><code>chip.start</code> loads the words, reads them back, writes <code>START</code>, releases the engine and checks its window. It raises an error if anything differs, which is your first sign that something is wrong.</p>
+<p><em>Step 8. Watch the pins.</em> Look at the pad with an external logic analyser, or with the chip&#x27;s own (chapter 11):</p>
+<pre><code>python host/la_capture.py --port COM5 --trig rise --chan 0 --post-words 40 --out capture.vcd --gtkwave</code></pre>
+<p>You should see the waveform you planned in step 3. Measure the bit width in clocks; for the example it is 347 clocks (13.9 µs).</p>
+<p><em>Step 9. Exchange data.</em> Send and receive through the FIFOs (<code>send_words</code>, <code>recv_words</code>, <code>pop_rx</code>). For the example:</p>
+<pre><code>chip.send_words(0, [ord(c) for c in &quot;Hello\r\n&quot;])</code></pre>
+<p>The terminal shows <code>Hello</code>. If something is odd, check <code>STATUS</code>, <code>CTRL</code>, <code>VIOL</code> and <code>IRQ</code> (section 13.4).</p>
+<p><strong>Phase D. Finish</strong></p>
+<p><em>Step 10. Stop cleanly.</em> <code>chip.stop(0)</code> stops the engine and releases all its pins at once. You can then load another image, or change the pin plan, because pins change only while their owner is held.</p>
+<p>If a step fails, chapter 13 says where to look. To repeat the verification of the design itself (not needed to use the chip), see chapter 14 and Appendix E.</p>
 <h3 id="in-brief-2"><a class="anchor" href="#in-brief-2">#</a>In brief</h3>
 <ul><li>Get the repository, install Python, Icarus Verilog and GTKWave, set <code>PROTO_FCLK=40e6</code>, and run one test and the guided tour to check the environment.</li><li>Four wires (<code>SCLK</code>, <code>MOSI</code>, <code>MISO</code>, <code>CS_N</code>) plus ground connect the host; keep SCLK at or below 2.5 MHz.</li><li>A healthy chip answers STATUS <code>0x80</code>, ID <code>0x50454D31</code>, and echoes the scratch register; <code>fpga_bringup.py</code> checks all of that and more.</li><li>A program is an <em>image</em> at an <em>origin</em>; <code>chip.start</code> loads, verifies and runs it; the first instruction of every program is <code>REGION</code>; a pin must be claimed for an engine before it can drive it.</li><li>Always try a protocol in simulation first; the sequence for a new protocol is in 3.13.</li></ul>
 <p>---</p>

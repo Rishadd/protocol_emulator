@@ -622,20 +622,96 @@ Each ends with a line `RESULT <name>: PASS (...)`.
 
 ### 3.13 The working sequence for a new protocol
 
-Once the chip answers, this is the sequence you follow for every protocol, the one from chapter 9 or your own. Each step is a few minutes of work.
+Once the chip answers, the same ten steps take you from an idea to a running protocol, whether it is one of the recipes in chapter 9 or your own. They fall into four phases. The first phase needs no hardware, which is why it comes first: timing mistakes are cheap to fix in simulation and expensive on a bench.
 
-1. **Write the pin plan** (5.8): which logical pin is which signal, which pad it goes to, which pads are open-drain.
-2. **Get the firmware.** For a recipe: run its generator to see the program (`python host/spi_prog.py`, `python host/i2c_prog.py --khz 400`, and so on) with `PROTO_FCLK` set (3.6). For your own protocol: write it with the assembler (chapter 8), starting from the closest recipe.
-3. **Run it in simulation** against a model: use the matching `*_test.py` script, or `proto_lib.run` with your program (8.3), and read the decoded waveform. Fix timing here; it is cheap.
-4. **Connect the hardware**: the host (3.7), the target device, pull-ups for open-drain lines, level shifters where needed.
-5. **Check the link** (3.10): STATUS, ID, scratch register.
-6. **Claim the pads.** One `chip.claim_pad(...)` per pad (open-drain with `od=True`), and `chip.select_input(...)` for inputs that are not on the default pad.
-7. **Load and start.** Build the `Image`, `plan` it, `chip.start(eng, img)`. Queue the first data with `send_words` if the protocol begins with data from the host.
-8. **Watch the pins.** With an external logic analyser or the chip's own (chapter 11): `python host/la_capture.py --port COM5 --trig rise --chan 0 --post-words 40 --out capture.vcd --gtkwave`.
-9. **Exchange data**: `send_words`, `recv_words` or `pop_rx`; check `STATUS`, `CTRL`, `VIOL`, `IRQ` if something is odd (13.4).
-10. **Stop cleanly**: `chip.stop(eng)` releases the engine's pins; then you can load something else.
+| Phase | Steps | Where you work |
+|---|---|---|
+| A. Prepare | 1 to 3 | on the PC, in simulation |
+| B. Connect | 4 and 5 | on the bench |
+| C. Run | 6 to 9 | on the bench, from Python |
+| D. Finish | 10 | on the bench |
 
-If a step fails, chapter 13 says where to look. To repeat the whole verification of the design (not needed to use the chip), see chapter 14 and Appendix E.
+Each step below says what to do, the command or code, and what you should see. The running example is the UART transmitter of section 8.2, sending text to a terminal program.
+
+**Phase A. Prepare (simulation only)**
+
+*Step 1. Write the pin plan* (section 5.8). Decide which logical pin is which signal, which pad carries it, and which pads are open-drain. For the example: UART transmit is logical pin `L0`, on pad `uio[0]`, push-pull.
+
+*Step 2. Get the firmware.* For a protocol of chapter 9, run its generator to look at the program, with the clock set (3.6):
+
+```
+python host/spi_prog.py
+python host/i2c_prog.py --khz 400
+```
+
+For your own protocol, write the program with the assembler (chapter 8), starting from the closest recipe. For the example, the program is `uart_tx(345)` of section 8.2: 115200 baud at 40 MHz means 347 clocks per bit, so `d = 345`.
+
+*Step 3. Run it in simulation and read the waveform* (section 8.3). Either run the protocol's own test script (`python host/spi_test.py`, whose last line reads `RESULT ... PASS`), or run your program with `proto_lib.run` and decode the pad. For the example:
+
+```python
+import os, sys
+os.environ["PROTO_FCLK"] = "40e6"; os.environ["PROTO_CHIP"] = "1"; os.environ["PROTO_SHARED"] = "1"
+sys.path.insert(0, "host")
+import proto_lib as pl
+
+words = uart_tx(345).words_at(0)
+log = pl.run("my_uart", progs={0: words}, htx={0: [0x48, 0x69]}, dur_ns=400_000)
+print(pl.uart_decode(pl.timeline(log["P"], 0), 347 * 25))    # the two bytes decoded from the pad
+```
+
+You should see two entries of the form `(time_ns, byte, stop_ok, edges_ok)`:
+
+```
+[(22796, 72, True, True), (109621, 105, True, True)]
+```
+
+The bytes are printed in decimal: 72 is `0x48` ("H") and 105 is `0x69` ("i"). `stop_ok` means the stop bit was high, and `edges_ok` means every edge of the frame lies on the bit grid. If a byte is wrong or either flag is `False`, the timing or the framing is wrong: fix the program now.
+
+**Phase B. Connect**
+
+*Step 4. Connect the hardware.* Connect the host to the chip (3.7), then the target device. For the example, connect a USB-serial adapter's receive pin to `uio[0]` and its ground to the chip's ground, and open a terminal program at 115200 baud, 8 data bits, no parity, 1 stop bit. Add pull-up resistors for every open-drain line and level shifters wherever a signal is not 3.3 V.
+
+*Step 5. Check the link* (section 3.10): STATUS `0x80`, the ID, and the scratch register. Do not go further until all three are right.
+
+**Phase C. Run**
+
+*Step 6. Claim the pads.* One `claim_pad` call per output pad (with `od=True` for open-drain), and `select_input` for any input that is not on the default pad (chapter 5). For the example:
+
+```python
+chip.claim_pad(0, 0)            # uio[0] belongs to engine 0 and carries its logical pin 0
+```
+
+*Step 7. Load and start.* Build the image, check the layout with `plan`, and start the engine:
+
+```python
+img = Image.from_asm("uart_tx", uart_tx(345), origin=0)
+plan([img])
+chip.start(0, img)
+```
+
+`chip.start` loads the words, reads them back, writes `START`, releases the engine and checks its window. It raises an error if anything differs, which is your first sign that something is wrong.
+
+*Step 8. Watch the pins.* Look at the pad with an external logic analyser, or with the chip's own (chapter 11):
+
+```
+python host/la_capture.py --port COM5 --trig rise --chan 0 --post-words 40 --out capture.vcd --gtkwave
+```
+
+You should see the waveform you planned in step 3. Measure the bit width in clocks; for the example it is 347 clocks (13.9 µs).
+
+*Step 9. Exchange data.* Send and receive through the FIFOs (`send_words`, `recv_words`, `pop_rx`). For the example:
+
+```python
+chip.send_words(0, [ord(c) for c in "Hello\r\n"])
+```
+
+The terminal shows `Hello`. If something is odd, check `STATUS`, `CTRL`, `VIOL` and `IRQ` (section 13.4).
+
+**Phase D. Finish**
+
+*Step 10. Stop cleanly.* `chip.stop(0)` stops the engine and releases all its pins at once. You can then load another image, or change the pin plan, because pins change only while their owner is held.
+
+If a step fails, chapter 13 says where to look. To repeat the verification of the design itself (not needed to use the chip), see chapter 14 and Appendix E.
 
 ### In brief
 
