@@ -792,7 +792,11 @@ The decision is made against the status at the start of the frame, so there is n
 
 The protected format exists for hosts that talk to the chip across cables and connectors, where a bit can flip. It adds three guarantees: a damaged frame never executes, a lost frame can never be overtaken by a later one, and a retried frame never executes twice.
 
+![Byte layout of a v2 frame: the request from the host and the reply from the chip, one box per field.](images/fig_frame_v2_bytes.svg)
+
 A v2 frame is always exactly 12 bytes in each direction. The host's bytes (what the chip receives on `MOSI`) are the **request**; the chip's bytes (on `MISO`, at the same moment) are the **reply**. Multi-byte fields are *little endian* (the low byte comes first), except the CRC, which is sent high byte first.
+
+The tables give the meaning of each field in the figure.
 
 **The request (host to chip):**
 
