@@ -423,34 +423,51 @@ Use `HwLink()` in place of `SerialLink(...)` in the examples below. Keep the SPI
 
 ### 3.9 Installing the host software and the Pico bridge
 
-1. **The host library needs no installation.** It is the directory `host/`. Run scripts from the repository root, or add `host/` to the Python path in your own scripts (`import sys; sys.path.insert(0, "host")`). The modules you will use:
+This section has two parts: the Python host library that runs on your PC, and the small bridge program that runs on the Pico. If you use another SPI master (3.8) or only the simulation (3.12), you need only part A.
 
-   | Module | Purpose |
-   |---|---|
-   | `chip_host.py` | `ChipHost`: every management-link operation (frames, registers, FIFOs, pins); `SimLink`: the simulated chip |
-   | `shmem_host.py` | `ShmemHost`, `Image`, `plan`: loading programs into the shared memory, windows, starting |
-   | `serial_link.py` | `SerialLink`: the link object for the Pico bridge |
-   | `asm.py` | the assembler: programs written as Python code |
-   | `la_host.py` | the logic analyser (chapter 11) |
+**Part A. The host library (on the PC)**
 
-2. **Put the bridge program on the Pico.** Install MicroPython on the Pico (hold the BOOTSEL button while plugging it in and copy the MicroPython `.uf2` file from the Raspberry Pi site onto the drive that appears). Then copy `host/pico_bridge.py` to the Pico as `main.py`, with Thonny or with `mpremote`:
+The host library needs no installation: it is the directory `host/` of the repository. Run scripts from the repository root, or add the directory to the Python path in your own scripts:
 
-   ```
-   pip install mpremote
-   mpremote cp host/pico_bridge.py :main.py
-   ```
+```python
+import sys
+sys.path.insert(0, "host")
+```
 
-   Unplug and plug the Pico again. It now waits for commands on its USB serial port. The bridge is a dumb SPI master: for each line of text `F <hex bytes>` it receives from the PC it clocks the bytes out with `CS_N` low and answers with the bytes it read. All protocol knowledge stays in the PC's Python code.
+The modules you will use are:
 
-3. **Find the serial port.** Windows: Device Manager, "Ports (COM & LPT)", for example `COM5`. Linux: `/dev/ttyACM0` (list with `ls /dev/ttyACM*`).
+| Module | Purpose |
+|---|---|
+| `chip_host.py` | `ChipHost`: every management-link operation (frames, registers, FIFOs, pins); `SimLink`: the simulated chip |
+| `shmem_host.py` | `ShmemHost`, `Image`, `plan`: loading programs into the shared memory, windows, starting |
+| `serial_link.py` | `SerialLink`: the link object for the Pico bridge |
+| `asm.py` | the assembler: programs written as Python code |
+| `la_host.py` | the logic analyser (chapter 11) |
 
-4. **Check the bridge.** With the chip powered and wired:
+**Part B. The Pico bridge**
 
-   ```
-   python host/fpga_bringup.py --port COM5
-   ```
+The bridge is a dumb SPI master. For each line of text `F <hex bytes>` it receives from the PC it clocks the bytes out with `CS_N` low and answers with the bytes it read. All protocol knowledge stays in the PC's Python code. Set it up in four steps.
 
-   (Use your port.) This script runs the first checks of the chip in order (alive, identity, scratch register, two counting programs, a blinking pin) and prints `OK` or `FAIL` for each. It is the quickest proof that the whole chain works. The same script runs in simulation with `--sim` and no hardware.
+*Step 1. Install MicroPython on the Pico.* Hold the BOOTSEL button while plugging the Pico into the PC. A drive appears; copy the MicroPython `.uf2` file for the Pico (from the Raspberry Pi website) onto it. The Pico restarts by itself.
+
+*Step 2. Copy the bridge program to the Pico as `main.py`.* Use Thonny (open `host/pico_bridge.py` and save it to the Pico as `main.py`), or use `mpremote` from the repository root:
+
+```
+pip install mpremote
+mpremote cp host/pico_bridge.py :main.py
+```
+
+Unplug the Pico and plug it in again. It now waits for commands on its USB serial port.
+
+*Step 3. Find the serial port.* On Windows open Device Manager and look under "Ports (COM & LPT)" for the Pico, for example `COM5`. On Linux it is usually `/dev/ttyACM0` (list the candidates with `ls /dev/ttyACM*`).
+
+*Step 4. Check the bridge and the chip.* With the chip powered and wired as in 3.7, run the bring-up script with your port:
+
+```
+python host/fpga_bringup.py --port COM5
+```
+
+The script runs the first checks of the chip in order (alive, identity, scratch register, two counting programs, a blinking pin) and prints `OK` or `FAIL` for each. It is the quickest proof that the whole chain, PC, Pico, wires and chip, works. The same script runs against the simulated chip with `--sim` and no hardware.
 
 ### 3.10 First contact
 

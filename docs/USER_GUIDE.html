@@ -181,15 +181,24 @@ class HwLink:
         return bytes(self.s.xfer2(list(mosi)))</code></pre>
 <p>Use <code>HwLink()</code> in place of <code>SerialLink(...)</code> in the examples below. Keep the SPI clock at or below 2.5 MHz and <code>CS_N</code> low for exactly the whole frame (7 or 12 bytes).</p>
 <h3 id="3-9-installing-the-host-software-and-the-pico-bridge"><a class="anchor" href="#3-9-installing-the-host-software-and-the-pico-bridge">#</a>3.9 Installing the host software and the Pico bridge</h3>
-<p>1. <strong>The host library needs no installation.</strong> It is the directory <code>host/</code>. Run scripts from the repository root, or add <code>host/</code> to the Python path in your own scripts (<code>import sys; sys.path.insert(0, &quot;host&quot;)</code>). The modules you will use:</p>
-<p>| Module | Purpose | |---|---| | <code>chip_host.py</code> | <code>ChipHost</code>: every management-link operation (frames, registers, FIFOs, pins); <code>SimLink</code>: the simulated chip | | <code>shmem_host.py</code> | <code>ShmemHost</code>, <code>Image</code>, <code>plan</code>: loading programs into the shared memory, windows, starting | | <code>serial_link.py</code> | <code>SerialLink</code>: the link object for the Pico bridge | | <code>asm.py</code> | the assembler: programs written as Python code | | <code>la_host.py</code> | the logic analyser (chapter 11) |</p>
-<p>2. <strong>Put the bridge program on the Pico.</strong> Install MicroPython on the Pico (hold the BOOTSEL button while plugging it in and copy the MicroPython <code>.uf2</code> file from the Raspberry Pi site onto the drive that appears). Then copy <code>host/pico_bridge.py</code> to the Pico as <code>main.py</code>, with Thonny or with <code>mpremote</code>:</p>
-<p>``<code> pip install mpremote mpremote cp host/pico_bridge.py :main.py </code>``</p>
-<p>Unplug and plug the Pico again. It now waits for commands on its USB serial port. The bridge is a dumb SPI master: for each line of text <code>F &lt;hex bytes&gt;</code> it receives from the PC it clocks the bytes out with <code>CS_N</code> low and answers with the bytes it read. All protocol knowledge stays in the PC&#x27;s Python code.</p>
-<p>3. <strong>Find the serial port.</strong> Windows: Device Manager, &quot;Ports (COM &amp; LPT)&quot;, for example <code>COM5</code>. Linux: <code>/dev/ttyACM0</code> (list with <code>ls /dev/ttyACM*</code>).</p>
-<p>4. <strong>Check the bridge.</strong> With the chip powered and wired:</p>
-<p>``<code> python host/fpga_bringup.py --port COM5 </code>``</p>
-<p>(Use your port.) This script runs the first checks of the chip in order (alive, identity, scratch register, two counting programs, a blinking pin) and prints <code>OK</code> or <code>FAIL</code> for each. It is the quickest proof that the whole chain works. The same script runs in simulation with <code>--sim</code> and no hardware.</p>
+<p>This section has two parts: the Python host library that runs on your PC, and the small bridge program that runs on the Pico. If you use another SPI master (3.8) or only the simulation (3.12), you need only part A.</p>
+<p><strong>Part A. The host library (on the PC)</strong></p>
+<p>The host library needs no installation: it is the directory <code>host/</code> of the repository. Run scripts from the repository root, or add the directory to the Python path in your own scripts:</p>
+<pre><code>import sys
+sys.path.insert(0, &quot;host&quot;)</code></pre>
+<p>The modules you will use are:</p>
+<div class='tw'><table><thead><tr><th>Module</th><th>Purpose</th></tr></thead><tbody><tr><td><code>chip_host.py</code></td><td><code>ChipHost</code>: every management-link operation (frames, registers, FIFOs, pins); <code>SimLink</code>: the simulated chip</td></tr><tr><td><code>shmem_host.py</code></td><td><code>ShmemHost</code>, <code>Image</code>, <code>plan</code>: loading programs into the shared memory, windows, starting</td></tr><tr><td><code>serial_link.py</code></td><td><code>SerialLink</code>: the link object for the Pico bridge</td></tr><tr><td><code>asm.py</code></td><td>the assembler: programs written as Python code</td></tr><tr><td><code>la_host.py</code></td><td>the logic analyser (chapter 11)</td></tr></tbody></table></div>
+<p><strong>Part B. The Pico bridge</strong></p>
+<p>The bridge is a dumb SPI master. For each line of text <code>F &lt;hex bytes&gt;</code> it receives from the PC it clocks the bytes out with <code>CS_N</code> low and answers with the bytes it read. All protocol knowledge stays in the PC&#x27;s Python code. Set it up in four steps.</p>
+<p><em>Step 1. Install MicroPython on the Pico.</em> Hold the BOOTSEL button while plugging the Pico into the PC. A drive appears; copy the MicroPython <code>.uf2</code> file for the Pico (from the Raspberry Pi website) onto it. The Pico restarts by itself.</p>
+<p><em>Step 2. Copy the bridge program to the Pico as <code>main.py</code>.</em> Use Thonny (open <code>host/pico_bridge.py</code> and save it to the Pico as <code>main.py</code>), or use <code>mpremote</code> from the repository root:</p>
+<pre><code>pip install mpremote
+mpremote cp host/pico_bridge.py :main.py</code></pre>
+<p>Unplug the Pico and plug it in again. It now waits for commands on its USB serial port.</p>
+<p><em>Step 3. Find the serial port.</em> On Windows open Device Manager and look under &quot;Ports (COM &amp; LPT)&quot; for the Pico, for example <code>COM5</code>. On Linux it is usually <code>/dev/ttyACM0</code> (list the candidates with <code>ls /dev/ttyACM*</code>).</p>
+<p><em>Step 4. Check the bridge and the chip.</em> With the chip powered and wired as in 3.7, run the bring-up script with your port:</p>
+<pre><code>python host/fpga_bringup.py --port COM5</code></pre>
+<p>The script runs the first checks of the chip in order (alive, identity, scratch register, two counting programs, a blinking pin) and prints <code>OK</code> or <code>FAIL</code> for each. It is the quickest proof that the whole chain, PC, Pico, wires and chip, works. The same script runs against the simulated chip with <code>--sim</code> and no hardware.</p>
 <h3 id="3-10-first-contact"><a class="anchor" href="#3-10-first-contact">#</a>3.10 First contact</h3>
 <p>With the Pico connected, a few lines in Python show that the chip answers:</p>
 <pre><code>import sys; sys.path.insert(0, &quot;host&quot;)
