@@ -95,7 +95,7 @@ def peer_lines(L):
 def parse_canrx(ln):
     m = re.match(r"CANRX t=(\d+) id=(\d+) dlc=(\d+) rtr=(\d) data=([0-9a-fA-Fx]+) crc=(\d) ack=(\d)", ln)
     t, i, dlc, rtr, data, crc, ack = m.groups()
-    nb = min(int(dlc), 8)
+    nb = 0 if int(rtr) else min(int(dlc), 8)
     d = int(data, 16).to_bytes(8, "big")[8 - nb:] if nb else b""
     return dict(t=int(t), id=int(i), dlc=int(dlc), rtr=int(rtr), data=list(d), crc=int(crc), ack=int(ack))
 
@@ -108,8 +108,9 @@ def tx_case(name, frames, cpb=B_CLK, ack=True, firmware=None, expect="pass", pee
     for fr in frames:
         ident, data = fr[0], fr[1]
         dlc = fr[2] if len(fr) > 2 else len(data)
-        words += cp.host_words(ident, data, dlc)
-        enc.append(cm.encode(ident, data, dlc=dlc))
+        rtr = fr[3] if len(fr) > 3 else 0
+        words += cp.host_words(ident, data, dlc, rtr)
+        enc.append(cm.encode(ident, data, rtr=rtr, dlc=dlc))
     dur = len(frames) * (150 + 20) * bit_ns + 40 * bit_ns + 10_000
     L = pl.run(name, progs={0: firmware or cp.can_tx(cpb)}, htx={0: words}, od=0x01, peer=peer, dur_ns=dur,
                plus={"CAN_BIT_NS": bit_ns, "CAN_ACK": 1 if ack else 0})
@@ -139,8 +140,8 @@ def tx_case(name, frames, cpb=B_CLK, ack=True, firmware=None, expect="pass", pee
         if len(pl_) != len(frames):
             errs.append(f"bus node saw {len(pl_)} frames, expected {len(frames)}")
         for k, (f, p) in enumerate(zip(enc, pl_)):
-            n = min(f.dlc, 8)
-            if (p["id"], p["dlc"], p["data"], p["crc"], p["ack"]) != (f.ident, f.dlc, f.data[:n], 1, 1 if ack else 0):
+            n = 0 if f.rtr else min(f.dlc, 8)
+            if (p["id"], p["dlc"], p["rtr"], p["data"], p["crc"], p["ack"]) != (f.ident, f.dlc, f.rtr, f.data[:n], 1, 1 if ack else 0):
                 errs.append(f"bus node frame {k}: {p} vs id {f.ident:#x} dlc {f.dlc} data {f.data[:n]}")
         if any(ln.startswith("CANERR") for ln in peer_lines(L)):
             errs.append("bus node reported an error: " + [ln for ln in peer_lines(L) if ln.startswith("CANERR")][0])
@@ -184,6 +185,7 @@ def phase_tx():
     tx_case("identifier walking ones / zeros", [(1 << k, [k]) for k in range(11)] + [(0x7FF ^ (1 << k), [k, 0xFF]) for k in range(11)])
     tx_case("40 random frames back to back",
             [(rnd.randrange(0x800), [rnd.randrange(256) for _ in range(rnd.randrange(9))]) for _ in range(40)])
+    tx_case("remote frames (RTR) with DLC 0..8, between data frames", [(0x123, [], d, 1) for d in (0, 3, 8)] + [(0x124, [1, 2])] + [(0x7FF, [], 15, 1)])
     tx_case("no node acknowledges: the ACK slot stays recessive", [(0x100, [1, 2, 3]), (0x101, [])], ack=False)
     for cpb in (50, 250):
         tx_case(f"bit time {cpb} clocks ({50e6 / cpb / 1000:.0f} kbit/s)", [(0x2C3, [0x12, 0x34, 0x56]), (0x7FF, [0xFF] * 8)], cpb=cpb)
@@ -217,19 +219,20 @@ def phase_tx():
 # ---------------------------------------------------------------- engine as receiver
 def rx_expect(f, err=0, q=None):
     """Words the receiver pushes for Frame f. err = status code; q = number of unstuffed bits received before a stuff error."""
-    n = min(f.dlc, 8)
+    n = 0 if f.rtr else min(f.dlc, 8)
+    hdr = EV | f.rtr << 18 | f.dlc << 12 | f.ident
     nbits = 19 + 8 * n
     if err == 4:
         return [EV | 1 << 25 | 4 << 4]
     if err == 1:
         ws = []
         if q is not None and q >= 19:
-            ws.append(EV | f.dlc << 12 | f.ident)
+            ws.append(hdr)
             data = pack_words(f.data[:n])
             done = len(data) if q >= nbits else min((q - 19) // 32, len(data))
             ws += data[:done]
         return ws + [EV | 1 << 25 | 1 << 4]
-    ws = [EV | f.dlc << 12 | f.ident] + pack_words(f.data[:n])
+    ws = [hdr] + pack_words(f.data[:n])
     ws.append(EV | 1 << 25 | err << 4 | (1 if err == 0 else 0))
     return ws
 
@@ -350,15 +353,16 @@ def phase_rx():
                 items.append((bits + [1] * 20, rx_expect(f, 1, q), False, 0))
     items.append(good(rf(1)))
     rx_case("stuff errors in the middle of long runs, in every data word", items)
-    # unsupported frames: remote request and extended frame
-    fr = cm.encode(0x155, [], rtr=1, dlc=3)
+    # remote frames are received (header word with the RTR flag in bit 16, no data); extended frames are reported as unsupported
+    rx_case("remote frames (RTR), DLC 0..8 and 15, between data frames",
+            [good(cm.encode(0x155, [], rtr=1, dlc=d)) for d in (0, 3, 8, 15)] + [good(rf(2)), good(cm.encode(0x7FF, [], rtr=1, dlc=0)),
+             good(cm.encode(0x000, [], rtr=1, dlc=8))])
     ext = cm.encode(0x0AA, [1, 2], dlc=2)
-    wr = cm.stuff(fr.pre_crc() + cm.to_bits(cm.crc15(fr.pre_crc()), 15)) + [1, 1, 1] + [1] * 10
     pre = ext.pre_crc()
     pre[13] = 1                                                  # IDE = 1: an extended frame - the receiver does not follow it
     we = cm.stuff(pre + cm.to_bits(cm.crc15(pre), 15)) + [1, 1, 1] + [1] * 10
-    rx_case("remote and extended frames are reported as unsupported, the bus recovers",
-            [(wr, rx_expect(fr, 4), False, 0), (we, rx_expect(ext, 4), False, 0), good(rf(4))])
+    rx_case("an extended frame is reported as unsupported, the bus recovers",
+            [(we, rx_expect(ext, 4), False, 0), good(rf(4))])
     # form errors
     f = rf(4)
     wdel = f.wire(ack=1)
@@ -384,17 +388,31 @@ def phase_mutants():
     rnd = random.Random(63)
     # ---- transmitter
     tx_frames = [(rnd.randrange(0x800), [rnd.randrange(256) for _ in range(d)]) for d in (0, 2, 5, 8)] + find_frames(rnd) + \
-        [(0x000, [0] * 8), (0x7FF, [0xFF] * 8), (0x321, [1] * 8, 12)]
+        [(0x000, [0] * 8), (0x7FF, [0xFF] * 8), (0x321, [1] * 8, 12), (0x123, [], 3, 1), (0x124, [], 8, 1)]
     for name, kw in (("stuffing after 4 equal bits", dict(mut=("stuff4",))),
                      ("stuff bits are fed to the CRC", dict(mut=("feed_stuff",))),
                      ("no stuff bit behind the last CRC bit", dict(mut=("no_end_stuff",))),
                      ("ACK sense inverted", dict(mut=("ack_inv",))),
                      ("DLC > 8 not limited", dict(mut=("dlc_raw",))),
+                     ("remote frame bit never sent", dict(mut=("no_rtr",))),
+                     ("remote frame sends data bytes", dict(mut=("rtr_data",))),
                      ("polynomial 0x4598", dict(crc_cfg=[("POLY", 0x4598)] + cp.CRC_CAN[1:])),
                      ("CRC init 0x7FFF", dict(crc_cfg=[cp.CRC_CAN[0], ("INIT", 0x7FFF)] + cp.CRC_CAN[2:])),
                      ("bit time 102 clocks instead of 100", dict(cpb=102))):
         cpb = kw.pop("cpb", B_CLK)
         tx_case(f"mutant TX: {name}", tx_frames, firmware=cp.can_tx(cpb, **kw), expect="fail")
+    # ---- arbitration (two engines on one bus)
+    if not pl.CHIP:
+        d8 = lambda: [rnd.randrange(256) for _ in range(8)]
+        for name, mut in (("no arbitration (the loser keeps sending)", ("no_arbitration",)),
+                          ("arbitration lost without the event", ("no_lost_event",)),
+                          ("data words of the lost frame not dropped", ("no_drop",)),
+                          ("the RTR bit is not part of the arbitration", ("arb_no_rtr",))):
+            fw = cp.can_tx(B_CLK, mut=mut)
+            if mut == ("arb_no_rtr",):
+                arb_case(f"mutant TX: {name}, remote frame against a data frame", (0x321, [], 4, 1), (0x321, d8()), (0x7FF, []), firmware=fw, expect="fail")
+            else:
+                arb_case(f"mutant TX: {name}, data frame against a lower identifier", (0x400, d8()), (0x3FF, d8()), (0x5A5, d8()), firmware=fw, expect="fail")
     # ---- receiver
     f5 = cm.encode(0x234, [rnd.randrange(256) for _ in range(8)])
     items = [good(cm.random_frame(rnd, d)) for d in (0, 3, 8)] + [good(ff) for ff in (cm.encode(i, d) for i, d in find_frames(rnd))]
@@ -402,8 +420,11 @@ def phase_mutants():
     for w in (0, 2):
         bits, q = stuff_violation(f5, w)
         items.append((bits + [1] * 20, rx_expect(f5, 1, q), False, 0))
-    fr = cm.encode(0x155, [], rtr=1, dlc=3)
-    items.append((cm.stuff(fr.pre_crc() + cm.to_bits(cm.crc15(fr.pre_crc()), 15)) + [1, 1, 1] + [1] * 10, rx_expect(fr, 4), False, 0))
+    items.append(good(cm.encode(0x155, [], rtr=1, dlc=3)))
+    ext = cm.encode(0x0AA, [1, 2], dlc=2)
+    pre = ext.pre_crc()
+    pre[13] = 1
+    items.append((cm.stuff(pre + cm.to_bits(cm.crc15(pre), 15)) + [1, 1, 1] + [1] * 10, rx_expect(ext, 4), False, 0))
     f4 = cm.random_frame(rnd, 4)
     k = f4.stuffed_len()
     bd = list(f4.wire(ack=1)); bd[k] = 0
@@ -418,7 +439,8 @@ def phase_mutants():
                      ("acknowledges bad frames too", dict(mut=("ack_always",))),
                      ("misses the stuff bit behind the CRC", dict(mut=("no_end_stuff",))),
                      ("DLC > 8 not limited", dict(mut=("dlc_raw",))),
-                     ("remote / extended frames not detected", dict(mut=("ignore_rtr",))),
+                     ("extended frames not detected", dict(mut=("ignore_ide",))),
+                     ("remote frames read as data frames", dict(mut=("rtr_data",))),
                      ("CRC result ignored", dict(mut=("no_crc_check",))),
                      ("polynomial 0x4598", dict(crc_cfg=[("POLY", 0x4598)] + cp.CRC_CAN[1:])),
                      ("CRC init 0x7FFF", dict(crc_cfg=[cp.CRC_CAN[0], ("INIT", 0x7FFF)] + cp.CRC_CAN[2:])),
@@ -427,12 +449,75 @@ def phase_mutants():
                 scale=1.0 if "sample_adj" not in kw else 0.9985)
 
 
+def arb_case(name, x, y, x2, firmware=None, expect="pass"):
+    """Arbitration: engine 0 sends frame x and then x2, engine 1 sends frame y; both start in the same clock. Frames are (id, data[, dlc, rtr]).
+    The frame with the lower identifier (a data frame beats a remote frame with the same identifier) must appear intact on the wire, acknowledged by
+    the bus node; the other engine must stop at the first bit it loses, release the bus and push EV | 2 (and drop the data words of its frame, so
+    that the next frame in its queue is sent correctly)."""
+    bit_ns = B_CLK * pl.NS_PER_CLK
+
+    def fr(f):
+        return cm.encode(f[0], f[1], rtr=f[3] if len(f) > 3 else 0, dlc=f[2] if len(f) > 2 else len(f[1]))
+
+    def key(f):
+        return (f[0] << 1) | (f[3] if len(f) > 3 else 0)
+    fx, fy, fx2 = fr(x), fr(y), fr(x2)
+    words = lambda *fs: [w for f in fs for w in cp.host_words(f[0], f[1], f[2] if len(f) > 2 else len(f[1]), f[3] if len(f) > 3 else 0)]
+    x_wins = key(x) < key(y)
+    dur = 4 * 150 * bit_ns + 60_000
+    fw = firmware or cp.can_tx(B_CLK)
+    L = pl.run(name, progs={0: fw, 1: fw}, htx={0: words(x, x2), 1: words(y)}, od=0x01, peer=3, dur_ns=dur,
+               plus={"CAN_BIT_NS": bit_ns, "CAN_ACK": 1})
+    errs = []
+    ev0 = [w for _, w in L["A"]]
+    ev1 = [w for _, w in L["B"]]
+    exp0 = [EV | 1, EV | 1] if x_wins else [EV | 2, EV | 1]
+    exp1 = [EV | 2] if x_wins else [EV | 1]
+    if ev0 != exp0 or ev1 != exp1:
+        errs.append(f"events engine 0 {[hex(w) for w in ev0]} (expected {[hex(w) for w in exp0]}), "
+                    f"engine 1 {[hex(w) for w in ev1]} (expected {[hex(w) for w in exp1]})")
+    seq = [fx if x_wins else fy, fx2]
+    fb = bus_frames(pl.timeline(L["P"], 0), bit_ns, horizon=dur - 20 * bit_ns, ack_tol_ns=ACK_TOL_NS)
+    if len(fb) != len(seq):
+        errs.append(f"{len(fb)} frames on the bus, expected {len(seq)}")
+    for k, (f, b) in enumerate(zip(seq, fb)):
+        want = f.wire(ack=0, ifs=0)
+        if b["bits"] != want:
+            j = next((i for i, (u, v) in enumerate(zip(b["bits"], want)) if u != v), min(len(b["bits"]), len(want)))
+            errs.append(f"bus frame {k} (id {f.ident:#x}) differs from the expected frame at wire bit {j}")
+        if b["dec"].get("errors"):
+            errs.append(f"bus frame {k}: decoder: {b['dec']['errors']}")
+    if L["END"].get("fault0", 0) or L["END"].get("fault1", 0):
+        errs.append(f"END {L['END']}")
+    return report(name, errs, f"{'engine 0' if x_wins else 'engine 1'} wins, {len(fb)} frames on the bus", expect)
+
+
+def phase_arb():
+    print("Phase 4: two engines start together, arbitration")
+    if pl.CHIP:
+        print("  (skipped on the chip: one owner per pad)")
+        return
+    rnd = random.Random(64)
+    d = lambda n: [rnd.randrange(256) for _ in range(n)]
+    arb_case("engine 0 wins at the first identifier bit", (0x100, d(3)), (0x500, d(8)), (0x2A5, d(2)))
+    arb_case("engine 1 wins at the first identifier bit", (0x500, d(8)), (0x100, d(3)), (0x2A5, d(2)))
+    arb_case("identifiers differ only in the last bit", (0x2A5, d(4)), (0x2A4, d(5)), (0x123, d(1)))
+    arb_case("identifiers differ only in the last bit (swapped)", (0x2A4, d(5)), (0x2A5, d(4)), (0x123, d(1)))
+    arb_case("same identifier: the data frame beats the remote frame", (0x321, [], 4, 1), (0x321, d(4)), (0x7FF, []))
+    arb_case("same identifier: the data frame beats the remote frame (swapped)", (0x321, d(4)), (0x321, [], 4, 1), (0x7FF, []))
+    arb_case("lost frame has data words and a long list of equal bits (stuff bit in the arbitration field)", (0x7F0, d(8)), (0x00F, d(8)), (0x155, d(8)))
+    arb_case("the loser's data words are dropped (the next frame is intact)", (0x400, d(8)), (0x3FF, d(2)), (0x5A5, d(8)))
+
+
 def main():
     phases = sys.argv[1:] or ["run", "mutants"]
     for p in phases:
         if p == "run":
             phase_tx()
             phase_rx()
+            phase_arb()
+        elif p == "arb":
+            phase_arb()
         elif p == "mutants":
             phase_mutants()
     bad = [n for n, ok in RESULTS if not ok]

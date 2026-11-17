@@ -377,7 +377,7 @@ def can_frame(out):
     cols = ["yellow", "blue", "grey", "grey", "grey", "orange", "green", "red", "red", "teal", "teal", "yellow", "grey"]
     cells(s, 24, 50, labs, ws, cols, 80, 9)
     s.text(500, 170, "arbitration field = identifier + RTR; the receiver acknowledges in the ACK slot; bit stuffing applies from SOF to the CRC", 11, fill=MUT)
-    s.text(500, 196, "this chip: CAN 2.0A (11-bit identifier) transmit and receive; no arbitration or error frames", 12)
+    s.text(500, 196, "this chip: CAN 2.0A (11-bit identifier) transmit and receive, remote frames, arbitration; no error frames", 12)
     s.save(os.path.join(out, "fig_can_frame.svg"))
 
 

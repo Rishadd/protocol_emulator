@@ -1298,7 +1298,7 @@ All pin instructions name a *logical* pin `p` (0 to 7). The pin manager maps it 
 
 **`DIRO p`** (direction out) enables the output driver of pin `p`; **`DIRI p`** (direction in) disables it, releasing the pad to float or to an external pull-up. A normal push-pull output is set up with `SETH` or `SETLO` first and `DIRO` after, so that the pad takes its intended level the moment it is driven (otherwise it would briefly output the wrong level).
 
-**`WAITH p`** and **`WAITL p`** block until pin `p` is high or low, respectively (as seen by the program, two clocks old). They are the way to wait for an event on a bus: a start bit, a clock edge, an acknowledge. They have no timeout: a program that waits for a device that never answers waits for ever, until the host holds the engine (a protocol that needs a timeout polls with `JPH`/`JPL` in a counted loop instead).
+**`WAITH p`** and **`WAITL p`** block until pin `p` is high or low, respectively (as seen by the program, two clocks old). They are the way to wait for an event on a bus: a start bit, a clock edge, an acknowledge. They have no timeout of their own: a program that waits for a device that never answers waits for ever, until the host holds the engine. A protocol that needs a timeout polls with `JPH`/`JPL` in a counted loop instead; the I2C and SMBus masters do exactly that (section 9.4).
 
 **`CFG v`** configures the shifters and the pin used by `OUT1`/`IN1`:
 
@@ -1631,13 +1631,13 @@ Because the two engines have separate logical pins, two protocols that use the s
 
 **Pins.** Transmit uses `L0` (push-pull output), receive `L1` (input). `chip.claim_pad(0, eng)` for TX; RX needs no claim (an input).
 
-**Firmware.** The transmitter was built step by step in section 8.2. The receiver (`host/uart_rx_prog.py`, `write_hex`) waits for the line to be idle, waits for the start bit (`WAITL`), waits one and a half bit times to reach the middle of data bit 0, then samples eight bits one bit time apart with `IN1`, and pushes the ISR to the RX FIFO. Both are parameterised by `d = clocks_per_bit - 2`.
+**Firmware.** The transmitter was built step by step in section 8.2. The receiver (`host/uart_rx_prog.py`, 15 words, `write_hex`) waits for the line to be idle, waits for the start bit (`WAITL`), waits half a bit time and checks that the line is still low (otherwise the edge was a glitch and the receiver goes back to waiting), waits on to the middle of data bit 0, then samples eight bits one bit time apart with `IN1`. One bit time later, in the middle of the stop bit, it checks the line: if it is high the byte is pushed to the RX FIFO; if it is low (a framing error or a *break*) the byte is pushed and the event word `EV | 1` (`0x04000001`) follows it. A break appears as the byte `0x00` followed by that event. Both programs are parameterised by `d = clocks_per_bit - 2`.
 
 **Host data.** Transmit: write one word per byte to `TX_DATA`; the low 8 bits are sent. Receive: each word read from `RX_DATA` has the byte in bits `[31:24]` (LSB-first shifting; shift right by 24). Full duplex uses the two engines or one engine with the two programs merged.
 
-**Timing at 40 MHz.** One bit is `d + 2` clocks. 115200 baud is 347 clocks (0.064 % fast); 9600 baud is 4167 clocks (0.008 % slow). The receiver tolerates a peer baud error of about -4.5 % to +6 %, because it re-centres on every start bit and the sampling point drifts by a fraction of a bit over ten bits. There are table values for common bauds in 8.2.
+**Timing at 40 MHz.** One bit is `d + 2` clocks. 115200 baud is 347 clocks (0.064 % fast); 9600 baud is 4167 clocks (0.008 % slow). The receiver tolerates a peer baud error of about -4.5 % to +5 %, because it re-centres on every start bit and the sampling point drifts by a fraction of a bit over ten bits. There are table values for common bauds in 8.2.
 
-**Limits and checks.** The receiver does not check the stop bit and does not distinguish a break; a glitch on the line that looks like a start bit is accepted as one. Verified: all bytes of a 1 KB stream, with random gaps, jitter of ±20 ns and baud-rate errors, decoded cycle-exactly against a reference model, in transmit, receive and duplex operation, at 9600 and 115200 baud.
+**Limits and checks.** The receiver rejects start-bit glitches shorter than half a bit, flags a missing stop bit and reports a break (`EV | 1` after the byte, see above). It does not check parity (8N1 only), and it cannot pause its peer. Verified: all bytes of a 1 KB stream, with random gaps, jitter of ±20 ns and baud-rate errors, decoded cycle-exactly against a reference model, in transmit, receive and duplex operation, at 9600 and 115200 baud; and `host/uart_rx_check_test.py` (normal frames, a framing error, a break, a 0.3-bit glitch, two glitches, four planted bugs caught).
 
 ### 9.3 SPI
 
@@ -1686,7 +1686,7 @@ chip.claim_pad(7, eng, od=True)
 
 You need external pull-ups of 2.2 kΩ to 10 kΩ to 3.3 V on both lines. In open-drain mode `SETH` releases a line and `SETLO` pulls it low; the engine can never drive a 1. After releasing `SCL` the firmware waits (`WAITH`) until the line really is high, which absorbs clock stretching and slow rise times.
 
-**Firmware.** `host/i2c_prog.py`. `master(khz, f_clk)` is 46 words for 100, 400 or 1000 kHz; the delays follow the I2C-bus specification (UM10204) minimums with two clocks of margin, and each period is padded to the nominal speed. `slave()` is 108 words. `master_pec(khz, f_clk)` adds SMBus packet error checking (9.5).
+**Firmware.** `host/i2c_prog.py`. `master(khz, f_clk, timeout_us=25000)` is 76 words for 100, 400 or 1000 kHz; the delays follow the I2C-bus specification (UM10204) minimums with two clocks of margin, and each period is padded to the nominal speed. `slave()` is 108 words. `master_pec(khz, f_clk)` (118 words) adds SMBus packet error checking (9.5). Every wait for the bus is bounded by `timeout_us` (default 25 ms, the SMBus limit): the idle check at the start, the wait for SCL to rise after a release (clock stretching) and the wait at START and STOP. When the limit passes, the master lets go of SDA and SCL, pushes the event `EV | 4` (`0x04000004`) and drops the queued words up to the next one that starts with S. The wait is a counted loop of three clocks per round (`JPH`, `SUB`, `JCC`), so the limit is accurate to a few clocks and a slave that stretches within the limit is not affected.
 
 **Master host data.** One TX word per byte, shifted out most significant bit first, so the flags sit in the top bits:
 
@@ -1721,7 +1721,7 @@ data = [w >> 1 & 0xFF for w in chip.recv_words(0, len(words))]   # each RX word:
 
 ![An SMBus transaction: the last byte before the stop is a checksum of everything sent before it.](images/fig_p_smbus_pec.svg)
 
-SMBus is I2C with stricter timing and an optional *packet error check* (PEC): a CRC-8 byte at the end of each transaction. `i2c_prog.master_pec()` (88 words) is the I2C master with three flags added to the low half of the TX word: bit 13 `CRC_RST` (reset the CRC before this byte), bit 15 `PEC_SEND` (the eight data bits are replaced by the CRC so far: this is the PEC byte of a write), bit 14 `PEC_CHK` (after this received byte the CRC over everything including it must be zero, otherwise the event `EV | 0x10` is pushed). The CRC is CRC-8 with polynomial `0x07`, initial value 0, no reflection, fed with every byte of the transaction including the address bytes; the CRC unit works while `SCL` is held low, so the bus timing is that of the plain master. Pins, speeds and word format are as in 9.4. Verified: 23 cases including a flipped PEC bit, 7 planted bugs caught.
+SMBus is I2C with stricter timing and an optional *packet error check* (PEC): a CRC-8 byte at the end of each transaction. `i2c_prog.master_pec()` (118 words) is the I2C master with three flags added to the low half of the TX word: bit 13 `CRC_RST` (reset the CRC before this byte), bit 15 `PEC_SEND` (the eight data bits are replaced by the CRC so far: this is the PEC byte of a write), bit 14 `PEC_CHK` (after this received byte the CRC over everything including it must be zero, otherwise the event `EV | 0x10` is pushed). The CRC is CRC-8 with polynomial `0x07`, initial value 0, no reflection, fed with every byte of the transaction including the address bytes; the CRC unit works while `SCL` is held low, so the bus timing is that of the plain master. Pins, speeds and word format are as in 9.4. Verified: 23 cases including a flipped PEC bit, 7 planted bugs caught.
 
 ### 9.6 Modbus RTU
 
@@ -1841,15 +1841,15 @@ Each transaction returns a first RX word with the acknowledge in `[2:0]` (`0b001
 
 ![A CAN data frame: its fields in order.](images/fig_can_frame.svg)
 
-**What it is.** The controller area network used in vehicles and industry: a two-wire differential bus with one logical wire. A dominant bit (0) overrides a recessive bit (1) on the bus. A frame is: start of frame, an 11-bit identifier, control bits, 0 to 8 data bytes, a 15-bit CRC, an acknowledge slot in which every receiver that got the frame correctly pulls the bus dominant, and an end of frame. The bit stream is *stuffed*: after five equal bits an opposite bit is inserted so receivers can stay synchronised.
+**What it is.** The controller area network used in vehicles and industry: a two-wire differential bus with one logical wire. A dominant bit (0) overrides a recessive bit (1) on the bus. A frame is: start of frame, an 11-bit identifier, control bits (one of them, RTR, marks a *remote frame*: a request without data), 0 to 8 data bytes, a 15-bit CRC, an acknowledge slot in which every receiver that got the frame correctly pulls the bus dominant, and an end of frame. The bit stream is *stuffed*: after five equal bits an opposite bit is inserted so receivers can stay synchronised.
 
 **Pins.** `L0`, open-drain: `chip.claim_pad(0, eng, od=True)`. The firmware drives `L0` and also *reads* logical pin 0 back to see the bus (it must, to notice that another node pulled the bus dominant in the ACK slot). With an external 3.3 V CAN transceiver, connect the pad that carries `L0` to the transceiver's TXD input, connect the transceiver's RXD output to a second input pad, and point engine input 0 at that pad with `chip.select_input(eng, 0, phys)`. The pad that carries `L0` needs a pull-up to 3.3 V.
 
 **Firmware.** `host/can_prog.py`: `can_tx(cpb)` and `can_rx(cpb)`, where `cpb` is the clocks per bit (50 clocks is 800 kbit/s at 40 MHz; 100 is 400 kbit/s; 250 is 160 kbit/s). Bit stuffing and bit timing use the ALU, the CRC-15 uses the CRC unit, and the sample points use `WAITR`; every loop iteration is padded to exactly `cpb` clocks (the padding is computed with `Asm.arrivals`).
 
-**Host data.** Transmit: word 0 = `{dlc[15:12], id[10:0]}`, then `ceil(min(dlc, 8) / 4)` data words with byte 0 in bits `[31:24]`. The engine waits for three recessive bit times (intermission), sends the frame, releases the bus for the CRC delimiter, samples the ACK slot, and returns one word `EV | ack` (ack = 1 if a receiver acknowledged). Receive: for each frame the engine pushes a header `EV | dlc << 12 | id`, then the data words (byte 0 in `[31:24]`, a partial last word left-aligned), then a status word `EV | 1 << 25 | err << 4 | ok` with `err` = 0 none, 1 stuff error, 2 CRC error, 3 form error, 4 unsupported frame (remote frame or extended identifier). The engine drives the ACK slot dominant when CRC and delimiters are good.
+**Host data.** Transmit: word 0 = `{rtr[16], dlc[15:12], id[10:0]}`, then `ceil(min(dlc, 8) / 4)` data words with byte 0 in bits `[31:24]` (no data words for a remote frame, `rtr = 1`; `can_prog.host_words(id, data, dlc, rtr)` builds them). The engine waits for three recessive bit times (intermission), sends the frame, releases the bus for the CRC delimiter, samples the ACK slot, and returns one word `EV | ack` (ack = 1 if a receiver acknowledged). If the engine **loses arbitration** it returns `EV | 2` instead (see below). Receive: for each frame the engine pushes a header `EV | rtr << 18 | dlc << 12 | id`, then the data words (byte 0 in `[31:24]`, a partial last word left-aligned; none for a remote frame), then a status word `EV | 1 << 25 | err << 4 | ok` with `err` = 0 none, 1 stuff error, 2 CRC error, 3 form error, 4 unsupported frame (extended identifier). The engine drives the ACK slot dominant when CRC and delimiters are good.
 
-**Timing and limits.** The receiver synchronises once, on the start of frame, and does not resynchronise, so it tolerates a clock difference of about ±0.3 % between sender and receiver, well inside a crystal-clock bus but not a ceramic resonator. There is **no arbitration, no error frames, no extended identifiers, no remote frames**: the chip is a single talker or a listener on a quiet bus. Verified: 47 cases at bit times of 50, 100 and 250 clocks, with stuffing at every field boundary and behind the CRC, the ACK slot, bad CRC, stuff and form errors, remote and extended frames refused cleanly, and 20 planted bugs caught. Bit times shorter than 50 clocks (above 800 kbit/s at 40 MHz) have not been verified; for a true 1 Mbit/s at 40 MHz (40 clocks per bit) check the loop padding with `Asm.arrivals` and measure.
+**Timing and limits.** The receiver synchronises once, on the start of frame, and does not resynchronise, so it tolerates a clock difference of about ±0.3 % between sender and receiver, well inside a crystal-clock bus but not a ceramic resonator. **Arbitration.** When several nodes start together, the one with the lowest identifier must win without anyone losing a bit. While sending the identifier and the RTR bit, the transmitter reads the pad back about 0.6 to 0.7 bit times after every bit it sent *recessive*; if the bus shows *dominant*, another node is sending a lower identifier (or a data frame against this remote frame). The engine then lets go of the bus at once, drops the data words of that frame from its TX FIFO, pushes `EV | 2` (arbitration lost: send the frame again if you still want it), waits for 11 recessive bit times (the end of the winner's frame) and goes on with the next frame in its queue. This needs bit times of **50 clocks or more**. There are **no error frames, no extended identifiers, no resynchronisation of the receiver, and no monitoring of the data field** (a bit error after the arbitration field is not detected); a receiver sends no error flag after a stuff or CRC error, it only does not acknowledge. Verified: 64 cases at bit times of 50, 100 and 250 clocks, with stuffing at every field boundary and behind the CRC, the ACK slot, bad CRC, stuff and form errors, remote frames sent and received, extended frames refused cleanly, eight arbitration cases between two engines (first and last identifier bit, remote against data frame, stuff bit in the arbitration field, dropped data words), and 27 planted bugs caught. Bit times shorter than 50 clocks (above 800 kbit/s at 40 MHz) are not supported; the loop does not fit.
 
 ### 9.11 USB low speed
 
@@ -1871,11 +1871,11 @@ Each transaction returns a first RX word with the acknowledge in `[2:0]` (`0b001
 
 **Clock.** The line coder's bit period resets to the value for 50 MHz. At 40 MHz the firmware writes `LINE PERIOD` with `0x1AAB` = 26.67 clocks at the start of the program (done automatically by `usb_prog.py` when `PROTO_FCLK` is not 50 MHz), so the bits are 666.7 ns long.
 
-**Host data.** The engine returns events in its RX FIFO: `0x01000000` followed by three words for a SETUP packet (the request type and request, value and index, length and CRC-16), a header word `0x03xxxxxx` when a pending packet was acknowledged, and `0x04000000` for a bus reset. The host pushes items of four words: a header (`[7:0]` the number of bytes of the packet, 1 to 11, including the packet ID and CRC; `[15:8]` the endpoint; `[23:16]` the kind; `[31:24]` = `0x03`) followed by three words with the bytes, four to a word, the first byte in the low byte of the first word. Kind 0 is a packet to send; kind 1 sets the device address.
+**Host data.** The engine returns events in its RX FIFO: `0x01000000` followed by three words for a SETUP packet (the request type and request, value and index, length and CRC-16), `0x05xxxxxx` followed by three words for an OUT data packet (the header word holds the data PID in `[23:16]`, the endpoint in `[11:8]` and the byte count including the two CRC bytes in `[7:0]`; the three words are the last 12 bytes of the packet), a header word `0x03xxxxxx` when a pending packet was acknowledged, and `0x04000000` for a bus reset. The host pushes items of four words: a header (`[7:0]` the number of bytes of the packet, 1 to 11, including the packet ID and CRC; `[15:8]` the endpoint; `[23:16]` the kind; `[31:24]` = `0x03`) followed by three words with the bytes, four to a word, the first byte in the low byte of the first word. Kind 0 is a packet to send; kind 1 sets the device address.
 
 **Using it.** The software model of a keyboard is the class `DeviceSoftware(port, HID_KEYBOARD)` in `host/usb_device_host.py`: call `dev.service()` regularly and `dev.key(0x04)` to type an "a". The test `host/usb_test.py` runs a complete enumeration (reset, device and configuration descriptors, SET_ADDRESS, SET_CONFIGURATION, HID requests) and key reports against a host model written from the USB 2.0 text, on the engine model and on the chip's RTL.
 
-**Limits and checks.** The token CRC-5 is not checked, OUT data is acknowledged but not passed on, and one packet can be pending at a time (a SETUP drops it). Response timing is 2 to 7.5 bit times after the host's end of packet, as the specification requires. Verified: 45 checks on the RTL, including enumeration at host bit rates of ±1.5 %, retransmission, NAK when nothing is pending, no answer to a wrong address or damaged packet, STALL for an unsupported request and bus reset; 18 planted bugs caught.
+**Limits and checks.** The firmware checks the CRC-5 of every token (a token with a wrong CRC is ignored) and the CRC-16 of every data packet, passes OUT data to the host (`0x05xxxxxx`, see above; the packet is NAKed when the RX FIFO has no room for it, so no data is lost) and holds one IN packet at a time. The host-side `DeviceSoftware` keeps a queue of packets and pushes the next one when the previous one has been acknowledged, so a long answer (for example a descriptor of more than eight bytes) is delivered in several packets without the host program having to count. A SETUP drops the pending packet. Data longer than 10 bytes after the PID is not delivered in full (only the last 10 bytes are). Response timing is 2 to 7.5 bit times after the host's end of packet, as the specification requires. Verified: 54 checks on the RTL (55 on the engine model), including enumeration at host bit rates of ±1.5 %, retransmission, NAK when nothing is pending or when there is no room, no answer to a wrong address, a damaged packet or a token with a wrong CRC-5, STALL for an unsupported request, OUT data delivered with its endpoint and data toggle, and bus reset; 27 planted bugs caught.
 
 ### 9.12 WS2812 LED strips
 
@@ -2231,12 +2231,12 @@ Everything in the chip that takes time is a number of clocks. `WAIT d` waits `d 
 
 | Protocol | Rate or timing | Limit |
 |---|---|---|
-| UART | any baud: bit = `round(40e6 / baud)` clocks | receiver tolerates about -4.5 % / +6 % baud error |
+| UART | any baud: bit = `round(40e6 / baud)` clocks | receiver tolerates about -4.5 % to +5 % baud error |
 | SPI master | SCLK = 40 MHz / (2h + 5): 3.08 MHz at `h = 4`, up to 8 MHz at `h = 0` with an ideal slave | slave's clock-to-output must be below `h + 1` clocks |
 | SPI slave | SCLK up to 5 MHz (CPHA = 0) or 4 MHz (CPHA = 1) | CS fall to first edge at least 6 clocks (CPHA = 0) |
 | I2C | 100 kHz, 400 kHz, 1 MHz | all UM10204 minimums met; master only 7-bit addressing |
-| CAN | bit time in clocks (verified 50, 100, 250 clocks: 800, 400, 160 kbit/s) | no arbitration, no error frames; shorter bits not verified |
-| USB low speed | 1.5 Mbit/s | one packet pending; token CRC-5 not checked |
+| CAN | bit time in clocks (verified 50, 100, 250 clocks: 800, 400, 160 kbit/s) | arbitration and remote frames yes; no error frames, no extended identifiers; bits under 50 clocks do not fit |
+| USB low speed | 1.5 Mbit/s | one IN packet pending in the firmware (the host software queues more) |
 | 1-Wire | standard speed | no overdrive |
 | WS2812 | 800 kbit/s | |
 | JTAG | TCK = 40 MHz / (2 half + 2): 1.8 MHz at `half = 10` | |
@@ -2294,7 +2294,7 @@ Use the debug views (5.7) when the link is dead: view 1 and 2 show the last byte
 | Fault, program counter somewhere in the program | a jump left the window, or a reserved opcode: compare the word at that address with the assembler listing |
 | `chip.start` reports a window mismatch | the image was linked for a different origin than it was loaded at |
 | Engine runs but nothing happens at the pad | the pad was not claimed for the engine, or the engine's `DIRO` was not executed; check `VIOL` |
-| Engine waits for ever at the start | `PULL` with an empty TX FIFO: the host has not sent data; or `WAITL`/`WAITH` for a signal that never comes |
+| Engine waits for ever at the start | `PULL` with an empty TX FIFO: the host has not sent data; or `WAITL`/`WAITH` for a signal that never comes (the I2C master gives up after 25 ms and pushes `EV \| 4`) |
 
 ### 13.5 Protocol problems
 
@@ -2356,7 +2356,7 @@ The planted bugs caught, by suite:
 | Modbus | 10 of 10 |
 | 1-Wire | 8 of 8 |
 | JTAG | 4 of 4 |
-| CAN | 20 of 20 |
+| CAN | 27 of 27 |
 | PS/2 | 8 of 8 |
 | 10BASE-T transmit | 8 of 8 |
 | Formal proofs | 63 of 63 |
@@ -2406,11 +2406,11 @@ Collected from the recipes, for one place to look:
 
 - **No silicon, little hardware.** Everything above is simulation, formal analysis and layout analysis. Only UART has run on an FPGA board. Behaviour of real pads, real peers and real connectors is not yet measured.
 - **Management link.** SCLK at most `f_clk / 16`; the host's word rate (about 26 000 words per second per direction at 40 MHz) limits continuously streamed data, never protocol timing. A fast full-duplex UART under heavy link errors can exceed it (12.5).
-- **UART.** No stop-bit check, no break detection; a glitch can be taken as a start bit.
-- **CAN.** No arbitration, error frames, extended identifiers or remote frames; receiver synchronises once per frame (±0.3 % clock tolerance); bit times shorter than 50 clocks not verified.
-- **USB low speed.** One pending packet; token CRC-5 not checked; OUT data is acknowledged but not passed on.
+- **UART.** No parity (8N1 only); glitches of less than half a bit are rejected, a low stop bit or a break is reported with `EV | 1`.
+- **CAN.** Arbitration (transmit) and remote frames work; no error frames, no extended identifiers, no monitoring of the data field; receiver synchronises once per frame (±0.3 % clock tolerance); bit times shorter than 50 clocks do not fit.
+- **USB low speed.** One IN packet pending in the firmware (the host queues more); only the last 10 bytes of an OUT packet are delivered; 256 words of firmware: no room for further features.
 - **10BASE-T.** Transmit only; the frame is fixed per program; `TD-` is external.
-- **No timeouts.** A program waiting for a signal that never comes waits for ever (the host can hold the engine).
+- **Timeouts.** The I2C and SMBus masters give up after 25 ms (event `EV | 4`). The other programs (SPI slave, UART receive, 1-Wire, ...) still wait for ever for a signal that never comes (the host can hold the engine).
 - **Management frame v1** has no CRC or sequence number; use v2 on anything but a short, clean wire.
 
 ---
@@ -2526,9 +2526,9 @@ Sub-operations: ALU functions 0 to 12 (7.6); `JCC` conditions 0 to 7 (7.3); `RGE
 
 **STATUS byte:** `[7]` alive, `[6]` err, `[5:4]` RUN e1 e0, `[3:2]` tx_full e1 e0, `[1:0]` rx data e1 e0.
 
-**Event words** (bit 26 set, `EV = 0x04000000`): I2C NACK `EV | 3`, I2C slave events `EV | 0x100 | addr`, `EV | 0x200 | nack`, `EV | 1` STOP, `EV | 2` repeated START, SMBus PEC error `EV | 0x10`, 1-Wire `EV | 0x100 | presence` and `EV | 0x200 | ok`, CAN `EV | ack` (transmit), `EV | dlc << 12 | id` and `EV | 1 << 25 | err << 4 | ok` (receive), Modbus `EV | ok << 8 | count`.
+**Event words** (bit 26 set, `EV = 0x04000000`): I2C NACK `EV | 3`, I2C master time limit `EV | 4`, UART framing error / break `EV | 1`, USB OUT data `0x05xxxxxx`, I2C slave events `EV | 0x100 | addr`, `EV | 0x200 | nack`, `EV | 1` STOP, `EV | 2` repeated START, SMBus PEC error `EV | 0x10`, 1-Wire `EV | 0x100 | presence` and `EV | 0x200 | ok`, CAN `EV | ack` (transmit), `EV | 2` (transmit: arbitration lost), `EV | rtr << 18 | dlc << 12 | id` and `EV | 1 << 25 | err << 4 | ok` (receive), Modbus `EV | ok << 8 | count`.
 
-**CAN receive error codes:** 0 none, 1 stuff, 2 CRC, 3 form, 4 unsupported frame.
+**CAN receive error codes:** 0 none, 1 stuff, 2 CRC, 3 form, 4 unsupported frame (extended identifier).
 
 **SWD acknowledge:** `0b001` OK, `0b010` WAIT, `0b100` FAULT.
 

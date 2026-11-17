@@ -105,6 +105,11 @@ def rx_edges(items, bit_ns, t0_bits=20):
             t += 10 * bit_ns
         elif kind == "idle":
             t += v * bit_ns
+        elif kind == "b0":                                   # a byte whose stop bit is low (framing error)
+            for k, lvl in enumerate([0] + [(v >> i) & 1 for i in range(8)] + [0]):
+                ev.append((round(t + k * bit_ns), lvl))
+            ev.append((round(t + 10 * bit_ns), 1))
+            t += 11 * bit_ns
         elif kind == "break":
             ev += [(round(t), 0), (round(t + v * bit_ns), 1)]
             t += (v + 1) * bit_ns
@@ -114,7 +119,7 @@ def rx_edges(items, bit_ns, t0_bits=20):
     return ev
 
 
-def uart_rx_only(vvp, name, items, want, extra=None, half_ns=80, expect="pass"):
+def uart_rx_only(vvp, name, items, want, extra=None, half_ns=80, expect="pass", want_events=()):
     d = os.path.join(ud.BUILD, "wl_" + "".join(c if c.isalnum() or c in "+-." else "_" for c in name))
     os.makedirs(d, exist_ok=True)
     edges = os.path.join(d, "rx_edges.txt")
@@ -123,9 +128,12 @@ def uart_rx_only(vvp, name, items, want, extra=None, half_ns=80, expect="pass"):
     n = len(want) + 8                                   # room for unexpected extra bytes
     log, _ = ud.run_sim(vvp, d, list(want) + [0] * 8, half_ns=half_ns, rxedges=edges,
                         extra=dict(extra or {}, RXONLY=1, RXREL=1))
-    got = bytes(log["R"])
+    EVB = 1 << 26                                       # event words carry bit 26 (data words never do)
+    words = log["RW"] or [b << 24 for b in log["R"]]
+    got = bytes(w >> 24 for w in words if not w & EVB)
+    events = [w for w in words if w & EVB]
     s = log["status"]
-    ok = got == bytes(want) and s.get("fault1") == "0"
+    ok = got == bytes(want) and events == list(want_events) and s.get("fault1") == "0"
     first = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), None)
     return record("uart", name, ok, f"rx={len(got)}/{len(want)} first_diff={first} polls={s.get('polls')} "
                   f"frames={s.get('frames')}" + ("" if ok else f" got_tail={got[-4:].hex()}"), expect)
@@ -144,12 +152,14 @@ def section_uart():
     uart_tx_only(vvp, "TX only 64 B, host 100 us per frame (line idles)", pay[:64], extra={"HOSTGAP_NS": 100000})
     uart_rx_only(vvp, "RX only 256 B back-to-back", [("b", b) for b in pay], list(pay))
     uart_rx_only(vvp, "RX only 256 B, host all", [("b", b) for b in pay], list(pay), extra=KNOBS["all"])
-    print(" RX corner cases (no framing / start-bit validation in the 9-word RX program)")
+    print(" RX corner cases (start-bit glitch filter, stop-bit check: byte, then the event word 0x04000001)")
     a, b = list(pay[:8]), list(pay[8:16])
     uart_rx_only(vvp, "RX break (30 bit times low) between bytes", [("b", x) for x in a] + [("break", 30)] +
-                 [("b", x) for x in b], a + [0x00] + b, expect="info")
+                 [("b", x) for x in b], a + [0x00] + b, want_events=[0x04000001])
+    uart_rx_only(vvp, "RX stop bit low (framing error) between bytes", [("b", x) for x in a] + [("b0", 0x5A)] +
+                 [("b", x) for x in b], a + [0x5A] + b, want_events=[0x04000001])
     uart_rx_only(vvp, "RX 1 us glitch on an idle line", [("b", x) for x in a] + [("glitch", 1000)] +
-                 [("b", x) for x in b], a + b, expect="info")
+                 [("b", x) for x in b], a + b)
     uart_rx_only(vvp, "RX bytes with 0..3 idle bits between", [i for x in pay[:64] for i in
                  (("b", x), ("idle", x % 4))], list(pay[:64]))
     print(" peer baud error (full duplex, 128 B)")

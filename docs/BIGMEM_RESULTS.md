@@ -45,7 +45,7 @@ Not changed: FIFOs, shifters, counters, `pin_block`, `pin_mgr`, `spi_slave`, the
 | `host/fw_layout.py` (new) | `FW_ORG=<n>` relocates any generated image to word n: word 0 becomes `JMP n`, every JMP/DJNZ/JPH/JPL/JPO target gets +n, the rest is HALT. Used by `spi_prog.assemble`, `uart_workload.uart_tx_program`, `uart_rx_prog`. |
 | `src/fpga/uart_*_prog.hex` | Unchanged (only JMP/DJNZ, targets below 64). |
 
-Program sizes (words, from the generators): UART TX 12, UART RX 9, SPI master 17-18, SPI slave 16-18 (CPHA 0/1), I2C master 46.
+Program sizes (words, from the generators, at the time of this milestone; later firmware changes: UART RX 15, I2C master 76): UART TX 12, UART RX 9, SPI master 17-18, SPI slave 16-18 (CPHA 0/1), I2C master 46.
 **All five together are 102 words**, i.e. 40 % of one engine's memory. The I2C slave that did not fit in 64 words
 (counted ~64-67, [I2C_PLAN.md](I2C_PLAN.md) section 6.4.1) now fits with room to spare; it is **not written** (not asked for).
 

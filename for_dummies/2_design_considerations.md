@@ -18,7 +18,7 @@
 Each choice: why it was made, how firmware uses it, its good (+) and bad (−) sides.
 
 **1. Programmable engines instead of fixed protocol blocks.** Fixed UART, SPI and I2C blocks can never learn CAN or USB. The idea
-comes from the RP2040's PIO and TI's PRU. *Firmware:* every protocol is a program, from 12 words (UART transmit) to 186 words (CAN
+comes from the RP2040's PIO and TI's PRU. *Firmware:* every protocol is a program, from 12 words (UART transmit) to 256 words (USB
 receive). \+ One chip, 13 protocols so far, about 20 more estimated with no hardware change. − Slower than a dedicated circuit;
 every protocol needs its own program and tests.
 
@@ -111,7 +111,7 @@ against a model with 0 differences, 16/16 mutants), which is why its results can
 ### Honest gaps
 
 - No scan chains and no built-in memory self-test (factory-style tests); proposed in the original architecture, not built.
-- No single-step or breakpoint for engines yet, and no firmware timeouts: a stuck bus waits until the host stops the engine.
+- No single-step or breakpoint for engines yet, and firmware timeouts only in the I2C and SMBus masters (25 ms): the other programs wait for a signal that never comes until the host stops the engine.
 
 **Read more:** [../memory.md](../memory.md), [../docs/TEST_RESULTS.md](../docs/TEST_RESULTS.md),
 [../formal/README.md](../formal/README.md), [../docs/ASIC_AREA_AND_MEMORY_STUDY.md](../docs/ASIC_AREA_AND_MEMORY_STUDY.md),

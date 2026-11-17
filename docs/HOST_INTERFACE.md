@@ -7,7 +7,12 @@ you see in the trace is what the pins carry.
 ```
 python3 host/chip_host_demo.py            # every SPI frame printed with its raw bytes and a decoded line
 python3 host/chip_host_demo.py --quiet    # only the results
+python3 host/chip_host_demo.py --v1       # the same tour with the simple 7-byte frame v1
 ```
+
+`ChipHost` uses the protected 12-byte **frame v2** (CRC-16, sequence numbers, resend of damaged frames; section 9) for every call by default. The 7-byte **frame v1**
+described in sections 2 to 8 is still accepted by the chip and is selected with `ChipHost(link, protected=False)`; use it for bring-up by hand. Everything said about
+flow control, registers and sessions in sections 3 to 8 holds for both formats.
 
 ## 1. What is physically connected
 
@@ -139,24 +144,25 @@ A word is never lost or duplicated; the worst case is one wasted frame.
 
 ## 8. Running the same Python on real hardware
 
-`ChipHost` needs only `link.transfer(7 bytes) -> 7 bytes`. A real link is a few lines (Linux spidev shown; any SPI master in mode 0, MSB first works):
+`ChipHost` needs only `link.transfer(frame) -> reply` with equal lengths (12 bytes for the default frame v2, 7 bytes with `protected=False`). A real link is a few lines (Linux spidev shown; any SPI master in mode 0, MSB first works):
 
 ```python
 import spidev
 class HwLink:
     def __init__(self, bus=0, dev=0, hz=1_000_000):
         self.s = spidev.SpiDev(); self.s.open(bus, dev); self.s.mode = 0; self.s.max_speed_hz = hz
-    def transfer(self, mosi): return bytes(self.s.xfer2(list(mosi)))   # CS_N low for the whole 7-byte call
+    def transfer(self, mosi): return bytes(self.s.xfer2(list(mosi)))   # CS_N low for the whole call (12 bytes in frame v2, 7 in v1)
 ```
 
-Keep the hardware SPI clock at or below ~3 MHz (section 1) and CS_N low for exactly the 7 bytes. The simulator-only calls (`set_inputs`, `pins`, `wait`, `reset`) have no
+Keep the hardware SPI clock at or below ~3 MHz (section 1) and CS_N low for exactly one frame (12 bytes in v2, 7 in v1). The simulator-only calls (`set_inputs`, `pins`, `wait`, `reset`) have no
 hardware equivalent; they are the pins the real board would let you drive and sample.
 
 ## 9. Frame v2: CRC-16, sequence numbers, results that survive a bad wire
 
-Frame v1 trusts the wire. Frame v2 (selected by bit 7 of the first byte, so both live side by side; v1 is for bring-up and simple tools) adds integrity and
-exactly-once semantics, which is what a host needs when the SPI link runs over cables and connectors. `ChipHost` does all of it for you
-(`read2`, `write2`, `cmd2`, `pipeline2`); this section is the wire format and the rules behind it.
+Frame v1 trusts the wire. Frame v2 (selected by bit 7 of the first byte, so both live side by side; v2 is the default of `ChipHost`, v1 is for bring-up and simple tools) adds integrity and
+exactly-once semantics, which is what a host needs when the SPI link runs over cables and connectors. `ChipHost` does all of it for you,
+by default for every call (`read`, `write`, `push_tx`, `pop_rx`, ... use it unless `protected=False`; `read2`, `write2`, `cmd2`, `pipeline2` are the explicit calls);
+this section is the wire format and the rules behind it.
 
 ```
  byte        0     1     2   3        4   5   6   7        8   9        10   11

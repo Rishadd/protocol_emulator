@@ -81,10 +81,10 @@ hardware: a DE0-Nano FPGA board at 115,200 baud, full duplex, using the UART bui
 
 | Protocol | Size (words) | | Protocol | Size (words) |
 |---|---|---|---|---|
-| UART transmit / receive | 12 / 9 | | JTAG controller | 87 |
-| SPI master / slave (4 modes) | 17–18 / 16–18 | | CAN 2.0A transmit / receive | 112 / 186 |
-| I2C master / slave | 46 / 108 | | USB low-speed device | 203 |
-| SMBus with PEC | 88 | | WS2812 LED strip | 25 |
+| UART transmit / receive | 12 / 15 | | JTAG controller | 87 |
+| SPI master / slave (4 modes) | 17–18 / 16–18 | | CAN 2.0A transmit / receive | 153 / 190 |
+| I2C master / slave | 76 / 108 | | USB low-speed device | 256 |
+| SMBus with PEC | 118 | | WS2812 LED strip | 25 |
 | Modbus RTU (transmit) | 42 | | PS/2 device | 89 |
 | 1-Wire master | 79 | | SWD host | 161 |
 

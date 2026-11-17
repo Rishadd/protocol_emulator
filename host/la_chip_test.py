@@ -15,7 +15,7 @@ import isa_model as M                                     # noqa: E402
 import la_host as L                                       # noqa: E402
 import la_model as LM                                     # noqa: E402
 import shmem_host as S                                    # noqa: E402
-from chip_host import SimLink, HostError, OP2_READ, OP2_WRITE   # noqa: E402
+from chip_host import SimLink, HostError, OP_READ, OP2_READ, OP2_WRITE   # noqa: E402
 
 errs = 0
 
@@ -83,7 +83,7 @@ def main():
         t1 = r(L.TS)
         t2 = r(L.TS)
         check("TS counts", 0 < t2 - t1 < 20000 and t2 > t1, f"{t1} {t2}")
-        check("v1 read of DATA is refused (v2 only)", (chip.read(L.DATA), chip.status().err)[1] == 1)
+        check("v1 read of DATA is refused (v2 only)", (chip.frame(OP_READ, L.DATA), chip.status().err)[1] == 1)
         chip.clear_err()
 
         # ---- a capture of known activity: rising edge of uio[3], 3 words (the trigger word counts)

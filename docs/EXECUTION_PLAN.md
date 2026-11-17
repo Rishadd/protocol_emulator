@@ -28,7 +28,7 @@ documentation and the submission package). Target shuttle: March 2027 CMOS5L.
 | Pin mapping (week 2) | built: remap of 15 output pins, input select, HOLD, IRQ, debug views 0-3 and 5; 22/22 testbenches, formal 18+7 properties, 34/34 planted bugs caught; remapped-pin protocol suites (phase D) pass |
 | Software SPI host | `host/chip_host.py`, `chip_host_demo.py`, [HOST_INTERFACE.md](HOST_INTERFACE.md) |
 | USB line coder (weeks 2-3) | built and verified ([LINE_CODER.md](LINE_CODER.md)) |
-| USB device (weeks 3-4) | packet-shuttle firmware (209 words) + host software enumerates a HID keyboard on the model and on the RTL against an independent host peer model ([USB_LS_PLAN.md](USB_LS_PLAN.md)); firmware mutants and flow run pending |
+| USB device (weeks 3-4) | packet-shuttle firmware (209 words at that time, now 256) + host software enumerates a HID keyboard on the model and on the RTL against an independent host peer model ([USB_LS_PLAN.md](USB_LS_PLAN.md)); firmware mutants and flow run pending |
 | 8x4 floorplan (run tt14b) | the new RTL does not route on 6x4 (tt14a, GRT-0228); the **three-column 8x4 layout routes**: 0 DRC, LVS clean, slow-corner setup **+1.69 ns** at 20 ns (hold +0.10 ns, no violations in the three corners), 24,867 std cells (356k um2, 32 % of the die); Tiny Tapeout precheck **passes**; on `main` (`info.yaml` 8x4, `src/config.json`) |
 | GitHub workflows | `main` pushed at `8795248` (2026-10-19): `test` and `docs` pass; `gds` was building at the time of writing (results below when it ends); the `viewer` job needs GitHub Pages set to "GitHub Actions" |
 | Formal | all four proofs pass on `main` and on the frame v2 branch (pin_mgr, fifo, mgmt, engine); 34/34 planted bugs caught on `main` ([formal/README.md](../formal/README.md)) |
@@ -73,7 +73,7 @@ three specs (third SRAM macro, USB turnaround in firmware, the GitHub build's 6-
 | **Second engine**, shared write bus, per-engine RUN, pad merge (engine 0 wins a shared pin) | `tb_mgmt_dual` |
 | **Management link over SPI, frame v1** (7 bytes, no CRC yet): load programs, RUN/stop, TX push, RX pop, status, error flag | `tb_mgmt_frame`, `_load`, `_dual`, `_read`, `_tx`; see [MGMT_PLAN.md](MGMT_PLAN.md) |
 | Full-duplex 1 KB UART through SPI (TX engine 0 + RX engine 1, live echo and replay, jitter and baud error) | `tb_mgmt_duplex` + `host/mgmt_duplex_stress.py`; results recorded in [../memory.md](../memory.md) (not part of `run_tests.ps1`, not re-run for this revision) |
-| Firmware: UART TX (12 words), UART RX (9 words, level waits, no edge detect needed) | `src/fpga/uart_tx_prog.hex`, `uart_rx_prog.hex`, `host/uart_rx_prog.py` |
+| Firmware: UART TX (12 words), UART RX (9 words at that time, now 15 with stop-bit check and glitch filter; level waits, no edge detect needed) | `src/fpga/uart_tx_prog.hex`, `uart_rx_prog.hex`, `host/uart_rx_prog.py` |
 | **FPGA bring-up (DE0-Nano + HC-05)**: TX message received on a phone; RX byte shown on LEDs; **full-duplex echo at 115200** | `src/fpga/`, `quartus/`; commit "UART Full duplex mode working at 115200 baud rate with hardware" |
 | Tiny Tapeout top `tt_um_protocol_emulator` (SPI pins on `ui_in[2:0]`/`uo_out[0]`, protocol pins on `uio`) | `src/tt_um_protocol_emulator.v` |
 | **ASIC area study on the real CMOS5L library** (Yosys) | [ASIC_AREA_AND_MEMORY_STUDY.md](ASIC_AREA_AND_MEMORY_STUDY.md) |
@@ -201,7 +201,7 @@ Also required before G1: put the RTL flat in the template's `src/`, keep `src/fp
 | F1 | ISA cycle model + assembler | **Partial.** `host/uart_workload.py` has the word encoder, a UART reference model and an independent receiver. A general per-opcode model is still needed for SPI/I2C differential tests |
 | F2 | UART TX/RX firmware | **DONE and proven on hardware** (TX 12 words, RX 9 words) |
 | F3 | SPI controller firmware | **DONE in simulation**: master and slave, modes 0-3, 1-32 bits, both bit orders (`host/spi_prog.py`, [SPI_PLAN.md](SPI_PLAN.md)). New opcodes `JPH`/`JPL` |
-| F4 | I2C controller firmware | **Master DONE in simulation** (`host/i2c_prog.py`, 46 words, 100/400/1000 kHz, [I2C_RESULTS.md](I2C_RESULTS.md)); uses `JPO`/`PUSHI` and pin-manager open-drain. **Slave deferred**: ~64-67 words vs 64 ([I2C_PLAN.md](I2C_PLAN.md) §6.4.1) |
+| F4 | I2C controller firmware | **Master DONE in simulation** (`host/i2c_prog.py`, 46 words at that time, now 76 with time limits, 100/400/1000 kHz, [I2C_RESULTS.md](I2C_RESULTS.md)); uses `JPO`/`PUSHI` and pin-manager open-drain. **Slave deferred**: ~64-67 words vs 64 ([I2C_PLAN.md](I2C_PLAN.md) §6.4.1) |
 | F5 | Pico frame builder (op/addr/data, CRC-16) | The only host-side frame code today is the Verilog SPI master model (`tb/spi_master.vh`) and the pacing logic inside `tb_mgmt_*`; `host/mgmt_duplex_stress.py` just orchestrates runs and compares files. Pico/Python frame builder and CRC not started |
 | F6 | Pico command dispatcher | Not started |
 | F7 | Laptop control script | Not started |

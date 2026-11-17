@@ -15,7 +15,7 @@ AVR, 10BASE-T transmit bit-banged on an AVR at 20 MHz, DMX512 as a UART). **Ever
 | 1-Wire | master |
 | JTAG | TAP master, IDCODE, random walks |
 | SWD | ADIv5 host (DP, MEM-AP) |
-| CAN 2.0A | transmit and receive; no arbitration or error frames |
+| CAN 2.0A | transmit and receive, remote frames, arbitration when sending; no error frames |
 | USB low speed | device, packet shuttle with host-supplied descriptors (standalone: [USB_STANDALONE_PLAN.md](USB_STANDALONE_PLAN.md)) |
 | WS2812 | LED strip |
 | PS/2 | device link layer, host to device and back |
@@ -55,7 +55,7 @@ Count: **about 20 further protocols with firmware only**, which makes **30 to 35
 |---|---|---|
 | 10BASE-T Ethernet, transmit | none for pre-built frames; Manchester mode in the line coder for generated frames; **40 MHz clock** | [ETHERNET_FEASIBILITY.md](ETHERNET_FEASIBILITY.md) |
 | 10BASE-T receive | Manchester receiver with a DPLL | same page, research item |
-| CAN with arbitration, error frames and resynchronisation | a bit-level watcher in firmware, probably hardware-assisted edge timestamps | needs the timestamp counter of the logic analyser plan |
+| CAN with error frames, extended identifiers and resynchronisation (arbitration is done) | a bit-level watcher in firmware, probably hardware-assisted edge timestamps | needs the timestamp counter of the logic analyser plan |
 | S/PDIF (about 6 Mbit/s biphase) | Manchester-style mode | 8 clocks per symbol at 50 MHz |
 
 ## 4. Not feasible at this clock

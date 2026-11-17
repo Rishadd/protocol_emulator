@@ -24,6 +24,11 @@ from spi_prog import OP, assemble, write_hex   # same encoder
 SDA, SCL = 6, 7
 EV = 1 << 26                  # PUSHI event codes (bus data words are <= 9 bits)
 EV_NACK = EV | 3
+EV_TIMEOUT = EV | 4            # a wait for the bus (clock stretching, bus idle) lasted longer than the time limit; the master released both lines
+TIMEOUT_US = 25_000            # default time limit: SMBus says a device must wait at least 25 ms (and at most 35 ms) before it declares the bus stuck
+POLL_CLOCKS = 3                # one round of a bounded wait: JPH, ALU SUB, JCC
+POLL_EXTRA = 0                 # clocks taken out of the padded SCL high time for the late detection of a polled wait: 0, because the poll can notice the rise at once
+                               # (a long clock stretch ends on any phase of the 3-clock loop), so the SCL period is the nominal one plus 0..2 clocks and never shorter
 
 # UM10204 minimums in ns (Sm, Fm, Fm+), rise = max t_r
 SPEC = {
@@ -42,40 +47,80 @@ def delays(khz, f_clk=FCLK, margin=2):
     s = SPEC[1000 if khz > 400 else 400 if khz > 100 else 100]
     c = lambda ns: -(-int(ns) * int(f_clk) // 10**9) + margin    # exact integer ceil(ns * f_clk)
     low, high = c(s["low"]), c(s["high"])
-    high = max(high, math.ceil(f_clk / (khz * 1e3)) - low - 1)
+    high = max(high, math.ceil(f_clk / (khz * 1e3)) - low - 1 - POLL_EXTRA)
     return dict(tA=low - 2, tH=high - 4, tL=low - 4, su_sta=c(s["su_sta"]), hd_sta=c(s["hd_sta"]),
                 su_sto=c(s["su_sto"]), buf=c(s["buf"]))
 
 
-def master(khz=400, f_clk=FCLK, d=None):
-    """d overrides delays() (used by the speed sweep)."""
+def _limit(timeout_us, f_clk):
+    """Rounds of a bounded wait for a time limit (R6 counts them down)."""
+    return max(1, math.ceil(timeout_us * 1e-6 * f_clk / POLL_CLOCKS))
+
+
+def _bounded_waith(a, pin, n, limit, to):
+    """WAITH with a time limit: poll the pin; when `limit` rounds have passed without seeing it high, jump to `to`."""
+    a.LDI(6, limit)
+    a.label(f"wh{n}")
+    a.JPH(pin, f"wo{n}")
+    a.ALU("SUB", 6, imm=1)
+    a.JCC("NZ", f"wh{n}")
+    a.JMP(to)
+    a.label(f"wo{n}")
+
+
+def master(khz=400, f_clk=FCLK, d=None, timeout_us=TIMEOUT_US, mut=()):
+    """d overrides delays() (used by the speed sweep). Every wait for the bus (the idle check at the start, the wait for SCL to go high that
+    clock stretching stretches) is bounded by timeout_us: after that the master releases SDA and SCL, pushes EV_TIMEOUT and drops the queued
+    words up to the next one with S. mut = planted bugs for the tests: no_stretch, no_ack_check, sample_low, stop_no_sda_low, hd_sta_zero, short_low,
+    no_timeout_event."""
+    from asm import Asm
     d = d or delays(khz, f_clk)
-    L = {}                                       # labels, resolved in a second pass
-    p = [("CFG", SDA | SDA << 3 | 1 << 6 | 1 << 7),          # OUT1 / IN1 on SDA, MSB-first
-         ("SETH", SDA), ("SETH", SCL), ("DIRO", SDA), ("DIRO", SCL),   # released (open-drain)
-         ("WAITH", SCL), ("WAITH", SDA)]                       # bus idle (also hides sync reset 0)
-    def lab(name): L[name] = len(p)
-    lab("idle");  p += [("PULL", 0), ("JPO", "start"), ("JMP", "idle")]          # no S: dropped
-    lab("next");  p += [("PULL", 0), ("JPO", "start")]
-    lab("slot");  p += [("SETL", 9)]
-    lab("bit");   p += [("SETLO", SCL), ("OUT1", d["tA"]), ("SETH", SCL), ("WAITH", SCL),
-                        ("IN1", d["tH"]), ("DJNZ", "bit"),
-                        ("JPO", "check")]                     # C flag, SCL still high (9th bit)
-    lab("back");  p += [("SETLO", SCL), ("PUSH", 0), ("JPO", "stop"), ("JMP", "next")]
-    lab("check"); p += [("JPH", "nack"), ("JMP", "back")]     # live ACK level while SCL is high
-    lab("nack");  p += [("SETLO", SCL), ("PUSH", 0), ("PUSHI", EV_NACK)]
-    lab("stop");  p += [("SETLO", SDA), ("WAIT", d["tL"]), ("SETH", SCL), ("WAITH", SCL),
-                        ("WAIT", d["su_sto"]), ("SETH", SDA), ("WAIT", d["buf"]), ("JMP", "idle")]
-    lab("start"); p += [("SETH", SDA), ("WAIT", d["tL"]), ("SETH", SCL), ("WAITH", SCL), ("WAITH", SDA),
-                        ("WAIT", d["su_sta"]), ("SETLO", SDA), ("WAIT", d["hd_sta"]), ("JMP", "slot")]
-    out = []
-    for m, a in p:
-        if m == "JPH":
-            a = SDA << 8 | L[a]
-        elif isinstance(a, str):
-            a = L[a]
-        out.append((m, a))
-    return assemble(out)
+    lim = _limit(timeout_us, f_clk)
+    a = Asm()
+    k = [0]
+
+    def wh(pin, to):
+        k[0] += 1
+        _bounded_waith(a, pin, k[0], lim, to)
+
+    a.CFG(out_pin=SDA, in_pin=SDA, osr_msb=1, isr_msb=1)              # OUT1 / IN1 on SDA, MSB-first
+    a.SETH(SDA); a.SETH(SCL); a.DIRO(SDA); a.DIRO(SCL)               # released (open-drain)
+    wh(SCL, "init_to"); wh(SDA, "init_to")                           # bus idle (also hides sync reset 0)
+    a.label("idle"); a.PULL(); a.JPO("start"); a.JMP("idle")         # no S: dropped
+    a.label("next"); a.PULL(); a.JPO("start")
+    a.label("slot"); a.SETL(9)
+    a.label("bit"); a.SETLO(SCL); a.OUT1(0 if "short_low" in mut else d["tA"])
+    if "sample_low" in mut:
+        a.IN1(d["tH"]); a.SETH(SCL)                                  # samples before the line is released
+    else:
+        a.SETH(SCL)
+        if "no_stretch" in mut:
+            a.NOP()
+        else:
+            wh(SCL, "to")                                            # SCL really high: a slave may stretch the low phase
+        a.IN1(d["tH"])
+    a.DJNZ("bit")
+    a.JPO("back" if "no_ack_check" in mut else "check")              # C flag, SCL still high (9th bit)
+    a.label("back"); a.SETLO(SCL); a.PUSH(); a.JPO("stop"); a.JMP("next")
+    a.label("check"); a.JPH(SDA, "nack"); a.JMP("back")              # live ACK level while SCL is high
+    a.label("nack"); a.SETLO(SCL); a.PUSH(); a.PUSHI(EV_NACK)
+    a.label("stop")
+    if "stop_no_sda_low" not in mut:
+        a.SETLO(SDA)
+    else:
+        a.NOP()
+    a.WAIT(d["tL"]); a.SETH(SCL); wh(SCL, "to"); a.WAIT(d["su_sto"]); a.SETH(SDA); a.WAIT(d["buf"]); a.JMP("idle")
+    a.label("start"); a.SETH(SDA); a.WAIT(d["tL"]); a.SETH(SCL); wh(SCL, "to"); wh(SDA, "to")
+    a.WAIT(d["su_sta"]); a.SETLO(SDA); a.WAIT(0 if "hd_sta_zero" in mut else d["hd_sta"]); a.JMP("slot")
+    a.label("to"); a.SETH(SDA); a.SETH(SCL)                          # time limit: let go of the bus, tell the host, drop the rest of the transaction
+    if "no_timeout_event" not in mut:
+        a.PUSHI(EV_TIMEOUT)
+    a.JMP("idle")
+    a.label("init_to")                                               # the bus was not idle at start-up: tell the host and carry on
+    if "no_timeout_event" not in mut:
+        a.PUSHI(EV_TIMEOUT)
+    a.JMP("idle")
+    return a.words()
 
 
 def word(slot9, s=0, c=0, p=0):
@@ -197,14 +242,21 @@ EV_PEC = EV | 0x10
 F_CRC_RST, F_PEC_CHK, F_PEC_SEND = 1 << 13, 1 << 14, 1 << 15
 
 
-def master_pec(khz=400, f_clk=FCLK, d=None, cfg=None, mut=()):
-    """cfg overrides the CRC configuration, mut = firmware mutations for the tests: no_send, no_check, no_rst, no_feed."""
+def master_pec(khz=400, f_clk=FCLK, d=None, cfg=None, mut=(), timeout_us=TIMEOUT_US):
+    """cfg overrides the CRC configuration, mut = firmware mutations for the tests: no_send, no_check, no_rst, no_feed. Waits for the bus are
+    bounded by timeout_us as in master()."""
     from asm import Asm
     d = d or delays(khz, f_clk)
+    lim = _limit(timeout_us, f_clk)
     a = Asm()
+    k = [0]
+
+    def wh(pin, to):
+        k[0] += 1
+        _bounded_waith(a, pin, k[0], lim, to)
     a.CFG(out_pin=SDA, in_pin=SDA, osr_msb=1, isr_msb=1)
     a.SETH(SDA); a.SETH(SCL); a.DIRO(SDA); a.DIRO(SCL)
-    a.WAITH(SCL); a.WAITH(SDA)
+    wh(SCL, "init_to"); wh(SDA, "init_to")
     for op, v in (cfg or (("POLY", 7), ("INIT", 0), ("XOR", 0), ("FMT", 7))):    # CRC-8, width 8, no reflection
         a.LDI(2, v); a.CRC(op, 2)
     a.LDI(5, 0xFF); a.ALU("SHL", 5, imm=23); a.ALU("NOT", 5, rs=5)       # R5 = ~(0xFF << 23): clears the slot's 8 data bits
@@ -226,7 +278,7 @@ def master_pec(khz=400, f_clk=FCLK, d=None, cfg=None, mut=()):
     a.label("idle"); a.PULL(); prelude(); a.JPO("start"); a.JMP("idle")
     a.label("next"); a.PULL(); prelude(); a.JPO("start")
     a.label("slot"); a.SETL(9)
-    a.label("bit"); a.SETLO(SCL); a.OUT1(d["tA"]); a.SETH(SCL); a.WAITH(SCL); a.IN1(d["tH"]); a.DJNZ("bit")
+    a.label("bit"); a.SETLO(SCL); a.OUT1(d["tA"]); a.SETH(SCL); wh(SCL, "to"); a.IN1(d["tH"]); a.DJNZ("bit")
     a.JPO("check")
     a.label("back"); a.SETLO(SCL); a.RGET(2, "ISR"); a.PUSH(); a.ALU("SHR", 2, imm=1)
     if "no_feed" not in mut:
@@ -238,10 +290,12 @@ def master_pec(khz=400, f_clk=FCLK, d=None, cfg=None, mut=()):
     a.label("back2"); a.JPO("stop"); a.JMP("next")
     a.label("check"); a.JPH(SDA, "nack"); a.JMP("back")
     a.label("nack"); a.SETLO(SCL); a.PUSH(); a.PUSHI(EV_NACK)
-    a.label("stop"); a.SETLO(SDA); a.WAIT(d["tL"]); a.SETH(SCL); a.WAITH(SCL); a.WAIT(d["su_sto"]); a.SETH(SDA)
+    a.label("stop"); a.SETLO(SDA); a.WAIT(d["tL"]); a.SETH(SCL); wh(SCL, "to"); a.WAIT(d["su_sto"]); a.SETH(SDA)
     a.WAIT(d["buf"]); a.JMP("idle")
-    a.label("start"); a.SETH(SDA); a.WAIT(d["tL"]); a.SETH(SCL); a.WAITH(SCL); a.WAITH(SDA); a.WAIT(d["su_sta"])
+    a.label("start"); a.SETH(SDA); a.WAIT(d["tL"]); a.SETH(SCL); wh(SCL, "to"); wh(SDA, "to"); a.WAIT(d["su_sta"])
     a.SETLO(SDA); a.WAIT(d["hd_sta"]); a.JMP("slot")
+    a.label("to"); a.SETH(SDA); a.SETH(SCL); a.PUSHI(EV_TIMEOUT); a.JMP("idle")
+    a.label("init_to"); a.PUSHI(EV_TIMEOUT); a.JMP("idle")
     return a.words()
 
 

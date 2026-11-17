@@ -49,7 +49,7 @@ Peers marked "board" are on the DE0-Nano itself according to Terasic's board des
 | JTAG | a device with a TAP (another FPGA, a microcontroller) | read IDCODE, scan chain | IDCODE equals the datasheet value |
 | SWD | a microcontroller board (e.g. Pico SWD) | read DPIDR | 0x0BC12477 |
 | PS/2 | a PS/2 keyboard (device side emulated) | send a scan code, host-to-device command | host driver sees the key |
-| CAN 2.0A | transceiver + CAN analyser or a second node | 1 Mbit/s and 500 kbit/s, standard IDs | frame decoded, ACK slot driven, no arbitration (not built) |
+| CAN 2.0A | transceiver + CAN analyser or a second node | 1 Mbit/s and 500 kbit/s, standard IDs | frame decoded, ACK slot driven; arbitration with a second node (an `EV|2` event when lost); no error frames |
 | WS2812 | a LED strip | 8 LEDs, known colours | correct colours; bit widths 400 / 800 ns on the analyser |
 | USB low speed (HID keyboard) | a PC through 3.3 V D+/D- with series resistors and a 1.5 kOhm pull-up on D- | enumeration, a key press | the OS lists the device, the key is received; bit time 666.7 ns (**the firmware must program the line-coder period at 40 MHz: done in `usb_prog.py`**) |
 | 10BASE-T transmit | RJ45 magnetics module + TD- inverter + laptop NIC | one frame every second, link pulse every 16 ms | NIC reports link, `tcpdump`/Wireshark shows the frame with a good FCS (TX only; no receive) |
@@ -69,7 +69,7 @@ Instruments: a logic analyser with at least 100 MS/s and 8 channels (the 40 MHz 
 - The Tiny Tapeout pads drive 3.3 V; peers at 5 V (Modbus, CAN transceivers, PS/2) need level shifting or 3.3 V parts.
 - 10BASE-T needs TD+ and TD- (a 74-series inverter); the pin manager cannot invert a pin. Transmit only.
 - USB low speed needs the 1.5 kOhm pull-up on D- and series resistors; without them the host will not see the device.
-- CAN has no arbitration or error frames; a busy bus with other nodes may expose that.
+- CAN has arbitration and remote frames but no error frames and no data-field monitoring; a busy bus with other nodes may expose that.
 - The logic analyser is read out over the management link only.
 
 ## 6. Proposed order and dates *(proposal)*

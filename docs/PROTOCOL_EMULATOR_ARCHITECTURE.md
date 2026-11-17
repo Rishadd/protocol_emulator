@@ -455,7 +455,7 @@ synchronization, pad/wrapper timing, external electronics, and buffering.
 
 *Measured so far (2026-10-11, 50 MHz FPGA clock, not the 48 MHz target):* UART TX and RX 8N1 at 9.6-115.2 kbaud are
 cycle-exact in simulation and work on a DE0-Nano with an HC-05 module, including full-duplex echo at 115200 with TX and RX
-on separate engines (RX has no stop-bit check; tolerates about -4.5 % / +6 % peer baud error). SPI master and slave (all
+on separate engines (RX checks the stop bit and rejects start-bit glitches; tolerates about -4.5 % to +5 % peer baud error). SPI master and slave (all
 4 modes) and the I2C master (100/400/1000 kHz, UM10204 timing checked) are verified in simulation at engine level and on
 the full chip through the management link, also concurrently on the two engines ([SPI_RESULTS.md](SPI_RESULTS.md),
 [I2C_RESULTS.md](I2C_RESULTS.md), [WORKLOAD_RESULTS.md](WORKLOAD_RESULTS.md)). JTAG exists only as draft firmware.
@@ -475,7 +475,7 @@ the full chip through the management link, also concurrently on the two engines 
 Multi-controller I2C arbitration and clock synchronization are an additional
 firmware milestone, not implied by basic controller/target support. The I/O
 hardware permits read-while-released arbitration checks, but that alone is not
-a complete multi-controller implementation. SMBus timeouts, I2C 10-bit addressing,
+a complete multi-controller implementation. I2C 10-bit addressing,
 and 1 MHz Fast-mode Plus require separate qualification.
 
 ### Representative schedules

@@ -17,7 +17,7 @@ The I2C testbenches run at **50 MHz (20 ns clock)**, so every timing check is in
 | `JPO a` (19): jump if the next OSR bit is 1, consume it | `src/isa.vh`, `src/control_unit.v` | 5 lines |
 | `PUSHI v` (20): push a 27-bit immediate into the RX FIFO, ISR untouched | `src/control_unit.v`, `src/engine_top.v` | 6 lines + 1 mux |
 | Pin manager: owner per pad, claim refused while the owner runs, per-pad open-drain, sticky violations | `src/pin_mgr.v` (new), `src/mgmt.v` (window `0x0200`), `src/tt_um_protocol_emulator.v` | 50 lines; 3,680 um^2 |
-| I2C master firmware generator (46 words, 100/400/1000 kHz, any f_clk) | `host/i2c_prog.py` | new |
+| I2C master firmware generator (76 words with the time limit; 46 words in the first version; 100/400/1000 kHz, any f_clk) | `host/i2c_prog.py` | new |
 | Runner: model, decoder, UM10204 checks, phases | `host/i2c_test.py` | new |
 | I2C slave model (spec-based, EEPROM pointer, stretch, tVD, forced NACK) | `tb/i2c_slave_model.v` | new |
 | Engine harness (engine + real `pin_mgr` + wired-AND bus with rise time + Verilog master model) | `tb/tb_i2c_engine.v` | new |
@@ -157,6 +157,6 @@ and one READ frame (~11 us each at that link speed); the bus waits with SCL low 
 ## 10. Limits and what is not covered
 
 - **I2C slave not implemented** (word budget; I2C_PLAN §6.4.1).
-- No multi-master arbitration, 10-bit addressing, Hs-mode, SMBus timeouts.
-- Stuck bus (SDA held low): the master waits in `WAITH` forever; recovery is the host toggling RUN (no firmware timeout).
+- No multi-master arbitration, 10-bit addressing, Hs-mode.
+- Stuck bus (SDA or SCL held low) or a slave that stretches for ever: every wait of the master (bus idle at start-up, SCL rising, at START and STOP) is bounded by `timeout_us` (default 25 ms); after that the master releases both lines, pushes `EV | 4` and drops the queued words up to the next S (`i2c_test.py` phase `timeouts`, also for the SMBus master).
 - Zero-delay RTL simulation: pad delays and metastability are not modelled; rise time is modelled as a delay on release.

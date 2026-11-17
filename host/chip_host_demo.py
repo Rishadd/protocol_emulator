@@ -3,6 +3,7 @@
 
     python3 host/chip_host_demo.py            # every frame printed, decoded
     python3 host/chip_host_demo.py --quiet    # only the section headings and results
+    python3 host/chip_host_demo.py --v1       # the same tour with the simple 7-byte frame v1 (the default is the protected 12-byte frame v2)
 
 Needs iverilog + vvp (the chip is simulated; the host side is plain Python). Explanation of each exchange: docs/HOST_INTERFACE.md.
 """
@@ -44,10 +45,11 @@ def hold_pin_high():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--v1", action="store_true", help="use the simple 7-byte frame v1 instead of the protected frame v2")
     ap.add_argument("--fpga", action="store_true", help="run on the DE0-Nano top (src/fpga) instead of the chip top")
     args = ap.parse_args()
     with SimLink(fpga=args.fpga) as link:
-        chip = ChipHost(link, trace=not args.quiet)
+        chip = ChipHost(link, trace=not args.quiet, protected=not args.v1)
 
         section("1. Is the chip alive? Reset state (STATUS bit 7 = 1, nothing running, no error)")
         st = chip.status()
@@ -121,7 +123,7 @@ def main():
         print("    HOLD high -> engine 0 CTRL:", chip.ctrl(0), " inputs:", chip.inputs())
         chip.set_inputs(ui_in_7_3=0)
 
-        print(f"\nDONE: {chip.frames} SPI frames (7 bytes each way per frame), all checks passed")
+        print(f"\nDONE: {chip.frames} SPI frames ({7 if args.v1 else 12} bytes each way per frame), all checks passed")
 
 
 if __name__ == "__main__":

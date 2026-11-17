@@ -67,8 +67,8 @@ Bit = 434 clocks of the 10 ns simulation clock (the "115200" programs of the UAR
 
 | Case | Outcome | Meaning |
 |---|---|---|
-| Line break (30 bit times low) between bytes | one `0x00` byte, then clean resync (17/17 as predicted) | no framing check: a break reads as 0x00 |
-| **1 us glitch on an idle line** | **one spurious extra byte** (17 bytes for 16 sent) | **limitation:** the 9-word RX program starts on any low level and does not re-check the start bit at mid-bit. Fix candidate: `JPH` re-check half a bit after the edge (~2 words) |
+| Line break (30 bit times low) between bytes | one `0x00` byte followed by the event `EV \| 1` (framing error), then clean resync | (first measured with the 9-word RX program: the break read as a plain 0x00 byte; the 15-word program reports it) |
+| **1 us glitch on an idle line** | ignored (16 bytes for 16 sent) | **fixed:** the first measurement with the 9-word RX program gave one spurious extra byte; the 15-word program re-checks the start bit half a bit after the edge (`JPH`) |
 | Peer baud error −4 %, −5 %, +4 % | all bytes correct | |
 | Peer baud error −6 %, +6 %, +8 % | **every byte read back wrong** (the echo line itself decodes correctly) | RX sampling drifts out of the bit; usable window about −5 % … +4 % (earlier estimate −4.5 % / +6 %) |
 | Management half period 8 … 32 clocks, full duplex | all pass | closed loop: the echo peer only answers what TX sent, so a slower link slows everything down without loss |

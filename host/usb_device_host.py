@@ -24,7 +24,7 @@ HID_KEYBOARD = dict(
 HID_KEYBOARD["config"] = HID_KEYBOARD["config"][:25] + bytes([len(HID_KEYBOARD["report"])]) + HID_KEYBOARD["config"][26:]
 
 HDR = 0x03000000
-EV_SETUP, EV_RESET, EV_ACK = 1, 4, 3
+EV_SETUP, EV_RESET, EV_ACK, EV_OUT = 1, 4, 3, 5
 
 
 class FifoPort:
@@ -54,6 +54,8 @@ class DeviceSoftware:
         self.acked = 0
         self.resets = 0
         self.setups = []              # decoded SETUP requests, for the tests
+        self.out_data = []            # OUT data delivered by the chip: (endpoint, PID name, bytes)
+        self.status_after_out = False  # a control write with a data stage: the status packet is queued when the data has arrived
 
     def _note(self, msg):
         if self.log is not None:
@@ -79,6 +81,18 @@ class DeviceSoftware:
                 w0, w1, w2 = self._word(), self._word(), self._word()
                 req = bytes([w0 >> 16 & 0xFF, w0 >> 24, w1 & 0xFF, w1 >> 8 & 0xFF, w1 >> 16 & 0xFF, w1 >> 24, w2 & 0xFF, w2 >> 8 & 0xFF])
                 self._setup(req)
+            elif t == EV_OUT:
+                w0, w1, w2 = self._word(), self._word(), self._word()
+                n, ep, pid = w & 0xFF, w >> 8 & 0xF, w >> 16 & 0xFF
+                # the three words are the last bytes of the chip's shift chain, the oldest at the low end of each word (as in the SETUP event):
+                # the stream below ends with the packet's last byte; the packet's N bytes (after the PID) end with the 2 CRC bytes
+                stream = [w0 >> 16 & 0xFF, w0 >> 24, w1 & 0xFF, w1 >> 8 & 0xFF, w1 >> 16 & 0xFF, w1 >> 24, w2 & 0xFF, w2 >> 8 & 0xFF, w2 >> 16 & 0xFF, w2 >> 24]
+                data = bytes(stream[10 - n:8]) if 2 <= n <= 10 else b""
+                self.out_data.append((ep, "DATA1" if pid == 0x4B else "DATA0", data))
+                self._note(f"chip: OUT data endpoint {ep}, {'DATA1' if pid == 0x4B else 'DATA0'}, {data.hex()}")
+                if ep == 0 and self.status_after_out:
+                    self.status_after_out = False
+                    self._queue(U.data_packet("DATA1", b""))
             elif t == EV_ACK:
                 self.acked += 1
                 self._note(f"chip: packet acknowledged (ep {w >> 8 & 0xFF}, {w & 0xFF} bytes)")
@@ -122,6 +136,10 @@ class DeviceSoftware:
             self._queue(U.data_packet("DATA1", b""))
         elif (bm, r) in ((0x21, 0x0A), (0x21, 0x0B)):                # SET_IDLE, SET_PROTOCOL
             self._queue(U.data_packet("DATA1", b""))
+        elif (bm, r) == (0x21, 0x09):                                # SET_REPORT (the LED report): a data stage follows, the status when it has arrived
+            self.status_after_out = wl > 0
+            if wl == 0:
+                self._queue(U.data_packet("DATA1", b""))
         elif (bm, r) == (0x80, 0):                                   # GET_STATUS
             self._send_data(bytes([0, 0])[:wl])
         else:
@@ -133,7 +151,7 @@ class DeviceSoftware:
 
     def _send_data(self, data):
         """The data stage of a control read: 8-byte packets, DATA1 first, alternating; a short packet (or a zero-length one when the length is a
-        multiple of 8) ends it. The chip keeps one packet pending and sends the next only after the host acknowledged the previous."""
+        multiple of 8) ends it. The chip keeps one packet pending; this software queues the others and pushes the next one when the previous one was acknowledged."""
         toggle = 1
         chunks = [data[i:i + 8] for i in range(0, len(data), 8)] or [b""]
         if data and len(data) % 8 == 0:

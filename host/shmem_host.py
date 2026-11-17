@@ -97,8 +97,8 @@ def plan(images, concurrent=(), share=False):
 class ShmemHost(ChipHost):
     """ChipHost for the shared memory. The per-engine load_program of ChipHost does not apply: use load_image / start."""
 
-    def __init__(self, link, trace=False, log=None):
-        super().__init__(link, trace=trace, log=log)
+    def __init__(self, link, trace=False, log=None, protected=True):
+        super().__init__(link, trace=trace, log=log, protected=protected)
         self._win = {0: None, 1: None}         # window of the image each engine runs (host's record), None = held
 
     def load_program(self, eng, words, fill_halt=True):

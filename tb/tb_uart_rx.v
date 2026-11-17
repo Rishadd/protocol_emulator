@@ -2,7 +2,7 @@
 //   +PROG=<hex 64 words>  +EDGES=<"time_ns level" lines for the rx line>  +OUT=<log>  +TEND=<ns>
 // Engine runs the RX firmware, rx_fifo is drained by rx_led_sink. Log lines:
 //   S <ns>        every IN1 execution (ISR shift) edge
-//   B <ns> <byte> every word popped from rx_fifo (byte = [31:24])
+//   B <ns> <byte> <word> every word popped from rx_fifo (byte = [31:24], word = the whole 32 bits: event words have bit 26 set)
 // Also checks that led equals each popped byte on the cycle after the pop.
 `timescale 1ns/1ps
 module tb_uart_rx;
@@ -38,7 +38,7 @@ module tb_uart_rx;
         if (rx_rd_en) begin
             expv = rx_rd_data[31:24];
             pops = pops + 1;
-            $fdisplay(fo, "B %0d %0d", $time, rx_rd_data[31:24]);
+            $fdisplay(fo, "B %0d %0d %0d", $time, rx_rd_data[31:24], rx_rd_data);
         end
     end
     always @(negedge clk) if (chk && led !== expv) ledmis = ledmis + 1;

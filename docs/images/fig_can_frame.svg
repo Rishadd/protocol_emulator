@@ -39,5 +39,5 @@
 <text x="742.0" y="88.0" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="9" text-anchor="middle" font-weight="normal" fill="#1c2733">IFS</text>
 <text x="742.0" y="101.0" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="9" text-anchor="middle" font-weight="normal" fill="#1c2733">3</text>
 <text x="500" y="170" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5c6670">arbitration field = identifier + RTR; the receiver acknowledges in the ACK slot; bit stuffing applies from SOF to the CRC</text>
-<text x="500" y="196" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1c2733">this chip: CAN 2.0A (11-bit identifier) transmit and receive; no arbitration or error frames</text>
+<text x="500" y="196" font-family="DejaVu Sans, Verdana, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#1c2733">this chip: CAN 2.0A (11-bit identifier) transmit and receive, remote frames, arbitration; no error frames</text>
 </svg>

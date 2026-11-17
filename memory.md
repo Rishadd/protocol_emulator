@@ -81,7 +81,7 @@ Format of each entry: **Why** (what was wanted / who asked) -> **What was built*
 - **Built:** "protocol engine v0.1" (commit 40cc482, 10-01): a PIO-style processor (like the Raspberry Pi RP2040's PIO) with 21 instruction types, a 64-word program memory, four-word FIFOs, 8 pins; UART transmit (12 instructions) and receive (9 instructions) as *firmware*, no UART hardware. Docs aligned with the implemented design (10-03). FPGA wrappers and a Quartus project (10-03 to 10-05), "project works with FPGA" (10-05), full duplex UART at 115200 baud on real hardware (10-08).
 - **Tests and why:** a Python "fake phone" produces the waveform, the real RTL runs in Icarus Verilog, Python compares the result; only after that was anything compiled for the FPGA ("nothing went to the FPGA unverified"). TX matched a Python reference cycle-exactly at 8 baud rates.
 - **Problems and fixes:** (1) RX saw a fake start bit after reset because the input synchroniser resets to 0 -> fixed in firmware (wait for the line to be high first). (2) With LSB-first shifting the received byte lands in bits [31:24] of the FIFO word -> LED sink reads there. (3) Tool setup: old Icarus could not build the testbenches and a stale 32-bit DLL crashed vvp -> clean Icarus 12 install; Quartus not on PATH; `python` was a Store stub. (4) One Quartus compile ran without the clock constraint -> always check slack after a compile (RX +12 ns).
-- **Decisions:** no stop-bit check in RX (RX tolerates about -4.5 % / +6 % baud error); each FPGA build its own Quartus revision; engine RTL not changed for these fixes.
+- **Decisions (as of that day; later changed, see the update below):** no stop-bit check in RX (RX tolerated about -4.5 % / +6 % baud error); each FPGA build its own Quartus revision; engine RTL not changed for these fixes.
 - **Outcome:** phone received the TX message; a byte sent from the phone showed on the 8 LEDs. **This is the only protocol tested on real hardware to date.**
 - **Files (exact names):** `src/engine_top.v`, `src/control_unit.v`, `src/pc_reg.v`, `src/delay_counter.v`, `src/loop_counter.v`, `src/fifo.v`, `src/shift_reg.v`, `src/pin_block.v`, `src/instr_mem.v`, `src/isa.vh`; FPGA: `src/fpga/de0_nano_top.v` (TX), `src/fpga/de0_nano_rx_top.v` (RX), `src/fpga/de0_nano_duplex_top.v` (duplex), `src/fpga/msg_sender.v`, `src/rx_led_sink.v`, `src/fpga/de0_nano.sdc`, `src/fpga/uart_tx_prog.hex`, `src/fpga/uart_rx_prog.hex`, `quartus/protocol_emulator_fpga.qpf/.qsf`, `quartus/protocol_emulator_rx.qsf`, `quartus/protocol_emulator_duplex.qsf`; tests: `tb/tb_uart_workload.v`, `tb/tb_uart_rx.v`, `tb/tb_uart_duplex.v`, `tb/tb_de0_nano_top.v`, `tb/tb_de0_nano_rx_top.v`, `tb/tb_engine_top.v`, `tb/tb_instr_mem.v`, `tb/tb_pc_reg.v`, `tb/tb_delay_counter.v`, `tb/tb_loop_counter.v`, `tb/tb_fifo.v`, `tb/tb_shift_reg.v`, `tb/tb_pin_block.v`, `tb/tb_rx_led_sink.v`, `tb/tb_control_unit.v`, `run_tests.ps1`; Python: `host/uart_workload.py`, `host/uart_rx_workload.py`, `host/uart_rx_prog.py`, `host/uart_duplex_workload.py`; evidence `results/uart_workload_2026-10-01/payload.bin`, `sweep_log.txt`; documents `docs/WORKSTREAM1_ARCHITECTURE.md`, `docs/WORKSTREAM2_RTL_IMPLEMENTATION.md`, `docs/PROTOCOL_EMULATOR_ARCHITECTURE.md`, `instructions.md`.
 
@@ -332,7 +332,7 @@ Reverted decisions: none were reverted at the user's request. Superseded or aban
 **Running or waiting on results (2026-10-20 night):** local flow sh10 (same RTL/recipe as the GitHub check) -> then the Tiny Tapeout precheck on it; GitHub workflow results of branch `check/shared-sh8` (user reads the Actions page); one clean full regression pass A-F on the final code.
 **Next chip work, in order (docs/DEBUG_LA_PLAN.md):** Phase 4 engine debug (halt, single step, breakpoint, register read-back); Phase 5 protocol sniffers (images in the shared memory); Phase 6 formal proofs and chip-level mutants for the analyser; Phase 7 layout with the third macro (placement not defined yet; fallback: 32x32 flip-flop buffer); Phase 8 `la_capture.py` + GTKWave demo; then merge `shared/on-v2` into `main`, refresh `reproduce/branches.bundle` + `SHARED_COMMIT`, mutation campaign + timing checker, memory self-test, FPGA demos for more protocols, judge the slew/cap violations, RTL freeze 2026-12-13, final runs 12-14..12-27 with Tiny Tapeout's own tools.
 **Submission checklist still open:** public repository + passing GitHub gds/precheck/gl_test on the final commit, all guide placeholders filled, more FPGA demos, deadline 2027-01-18.
-**Known limits (documented):** UART RX accepts glitches as start bits and has no stop-bit check; CAN has no arbitration/error frames; SPI slave and UART RX cannot pause their peer; no firmware timeouts (a stuck bus waits for the host); sustained rates are bounded by the management link (one frame per word); the user guide has placeholders.
+**Known limits (documented):** UART RX has no parity and cannot pause its peer; CAN has no error frames or extended identifiers (arbitration and remote frames added 2026-11-17); SPI slave cannot pause its peer; firmware timeouts exist only in the I2C and SMBus masters (25 ms), the other programs wait for the host; sustained rates are bounded by the management link (one frame per word); the user guide has placeholders.
 **To refresh this file:** add new dated entries to Part C (or a new Part for a new period), update A4, D, E2/E3 and F; never delete history (the raw old log stays in docs/).
 
 ---------------------------------------------------------------------------------------------------
@@ -442,14 +442,14 @@ How to use: find a name mentioned in Parts B-F here, or walk the tree top-down. 
 | `host/asm.py` | assembler for the engine ISA (opcodes, labels, REGION, TSTAMP, RPUT TRIG; words()/words_at(origin)) |
 | `host/bus_model.py` | reactive wired-AND bus models around the cycle-exact engine model (SWD target, PS/2 host, etc.) |
 | `host/can_model.py` | Python CAN 2.0A frame encoder/decoder (bit stuffing, CRC-15) used as oracle |
-| `host/can_prog.py` | CAN transmit (112 words) and receive (186 words) firmware generator |
+| `host/can_prog.py` | CAN transmit (153 words, with arbitration and remote frames) and receive (190 words, remote frames) firmware generator |
 | `host/can_test.py` | CAN tests: 47 cases incl. 20 mutants, 1 Mbit/s..200 kbit/s, ACK, bad CRC, stuff errors |
 | `host/chip_host.py` | ChipHost: the Python host API over the management link (frames v1/v2, pin claims, FIFOs, IRQ) + SimLink (chip RTL in Icarus via tb_host_bridge.v) |
 | `host/chip_host_demo.py` | guided tour of the host API (9 scenarios, 574 frames, "all checks passed") |
 | `host/crc_model.py` | Rocksoft CRC model + catalogue of 14 standard CRCs |
 | `host/crc_test.py` | CRC unit verification: catalogue values, 3,280 random vectors, 14 planted bugs |
 | `host/fw_layout.py` | places a firmware image at word FW_ORG of the memory (word 0 = JMP n) |
-| `host/i2c_prog.py` | I2C master (46 words, 100/400/1000 kHz) and slave firmware generator |
+| `host/i2c_prog.py` | I2C master (76 words with the 25 ms time limit, 100/400/1000 kHz), SMBus master (118 words) and slave firmware generator |
 | `host/i2c_slave_test.py` | I2C slave tests (45 cases incl. 16 mutants, every wrong address bit) |
 | `host/i2c_test.py` | I2C master tests: selftest, peers, master, chip, mutants (checked against UM10204) |
 | `host/isa_diff_test.py` | differential test RTL vs isa_model (random programs, 99 coverage points, engine mutants) |
@@ -476,16 +476,17 @@ How to use: find a name mentioned in Parts B-F here, or walk the tree top-down. 
 | `host/swd_prog.py` | SWD host firmware (161 words) |
 | `host/swd_test.py` | SWD tests against a reactive ADIv5 target (11 cases/4 mutants) |
 | `host/uart_duplex_workload.py` | FPGA duplex echo workload (does not build with the macro memory; not run) |
-| `host/uart_rx_prog.py` | UART RX firmware generator (9 words; writes src/fpga/uart_rx_prog.hex) |
+| `host/uart_rx_prog.py` | UART RX firmware generator (15 words: glitch filter, stop-bit check, break event; writes src/fpga/uart_rx_prog.hex) |
+| `host/uart_rx_check_test.py` | UART RX checks: framing error, break, glitches, 4 planted bugs |
 | `host/uart_rx_workload.py` | UART RX workload (fake phone edges, baud error window) |
 | `host/uart_workload.py` | UART TX workload (1024 bytes at several baud rates) |
 | `host/usb_device_host.py` | host software that composes USB descriptors/reports and serves the packet-shuttle firmware |
 | `host/usb_host.py` | reactive USB low-speed host model |
 | `host/usb_ls.py` | USB 2.0 low-speed signalling written from the spec (CRC5/CRC16, SYNC, NRZI, stuffing, EOP, decoder) |
 | `host/usb_model_link.py` | fast stand-in for SimLink in USB tests (engine model instead of RTL) |
-| `host/usb_mutants.py` | planted-bug check of the USB firmware (18 mutants) |
-| `host/usb_prog.py` | USB low-speed device firmware (203 words, packet shuttle) |
-| `host/usb_test.py` | USB tests (45 checks on model and RTL, host rate 0/+-1.5 %) |
+| `host/usb_mutants.py` | planted-bug check of the USB firmware (27 mutants) |
+| `host/usb_prog.py` | USB low-speed device firmware (256 words, packet shuttle; CRC-5 check, OUT data delivered) |
+| `host/usb_test.py` | USB tests (55 checks on the model, 54 on the RTL, host rate 0/+-1.5 %) |
 | `host/workload.py` | workload campaign: every protocol only through the management link (UART, SPI, I2C, combo) |
 | `host/ws2812_prog.py` | WS2812 firmware (25 words) |
 | `host/ws2812_test.py` | WS2812 tests (15 cases/5 mutants, datasheet pulse windows) |

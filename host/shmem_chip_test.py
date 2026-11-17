@@ -65,7 +65,7 @@ def start_raw(chip, eng, start):
 def main():
     global errs
     with SimLink(shared=True) as link:
-        chip = S.ShmemHost(link)
+        chip = S.ShmemHost(link, protected=False)          # this test checks the v1 rules (a refused v1 access sets err); v2 steps use cmd2 explicitly
 
         # ---- two images, two engines, one memory: engine 0 at origin 0, engine 1 at origin 300 (bit-8 jump targets)
         img_a = S.Image.from_asm("a", count_prog(3), origin=0)

@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""Host-side driver for the protocol-emulator chip over its management SPI link (frame v1), with a software link to the RTL.
+"""Host-side driver for the protocol-emulator chip over its management SPI link (protected frame v2 by default, simple frame v1 on request),
+with a software link to the RTL.
 
     from chip_host import ChipHost, SimLink
     with SimLink() as link:                      # builds tb/tb_host_bridge.v with iverilog and runs it with vvp
-        chip = ChipHost(link, trace=True)        # trace=True prints every SPI frame, decoded
+        chip = ChipHost(link, trace=True)        # trace=True prints every SPI frame, decoded; protected=False selects the simple frame v1
         chip.load_program(0, words)              # words: 32-bit instruction words (host/asm.py)
         chip.run(0)
         chip.push_tx(0, 0x41)
         print(chip.pop_rx(0))
 
 Nothing in ChipHost depends on the simulator: it only needs an object with `transfer(mosi: bytes) -> bytes` (one full-duplex
-7-byte frame). On real hardware that object is a SPI master (mode 0, MSB first) - a microcontroller, an FTDI/RP2040 bridge or
+frame: 12 bytes for the default frame v2, 7 bytes for frame v1). On real hardware that object is a SPI master (mode 0, MSB first) - a microcontroller, an FTDI/RP2040 bridge or
 Linux spidev. `SimLink` is the software stand-in: it drives the real chip RTL through tb/tb_host_bridge.v.
 
-THE LINK (docs/HOST_INTERFACE.md has the full explanation, this is the short version)
+THE LINK (docs/HOST_INTERFACE.md has the full explanation, this is the short version; the layout below is the simple frame v1, the
+default frame v2 adds a sequence number and a CRC-16 and is described in section 9 of that document)
   Pins: ui_in[0] SCLK, ui_in[1] MOSI, ui_in[2] CS_N, uo_out[0] MISO. SPI mode 0 (CPOL 0, CPHA 0), MSB first, full duplex.
   Every transaction is ONE FRAME of exactly 7 bytes between CS_N falling and CS_N rising:
       MOSI  byte 0      byte 1-2        byte 3-6
@@ -147,10 +149,15 @@ def describe(op, addr, data=0):
 
 
 class ChipHost:
-    """The chip's management interface as Python calls. `link.transfer(bytes7) -> bytes7` moves one frame."""
+    """The chip's management interface as Python calls. `link.transfer(bytes) -> bytes` moves one frame (7 bytes in v1, 12 in v2)."""
 
-    def __init__(self, link, trace=False, log=None):
+    def __init__(self, link, trace=False, log=None, protected=True):
+        """protected=True (the default): every high-level call (read, write, status, push_tx, pop_rx, run, ... ) uses the protected frame v2:
+        CRC-16 on both directions, sequence numbers, a damaged frame never executes and is resent, a retried frame never runs twice.
+        protected=False: the simple 7-byte frame v1 (no CRC, no sequence number), for bring-up by hand and for tests of the v1 format.
+        frame() is always v1; frame2_bytes / exchange2 / cmd2 / pipeline2 are always v2."""
         self.link = link
+        self.protected = protected
         self.trace = trace
         self.log = log if log is not None else []     # (op, addr, data, reply Status, read data)
         self.frames = 0
@@ -179,15 +186,29 @@ class ChipHost:
     def write(self, addr, data, check=False):
         """WRITE. A write the chip rejects (bad address/value, running engine, ...) sets err; check=True fetches the status to
         find out (one extra frame) and raises HostError."""
+        if self.protected:
+            r = self.cmd2(OP2_WRITE, addr, data)
+            if check and r.code != 0:
+                self.clear_err()
+                raise HostError(f"the chip rejected an access (write 0x{addr:04X} <- 0x{data:X}): {r.code_name}")
+            return r
         self.frame(OP_WRITE, addr, data)
         if check:
             self.check_err(f"write 0x{addr:04X} <- 0x{data:X}")
 
     def read(self, addr):
+        if self.protected:
+            return self.read2(addr)
         return self.frame(OP_READ, addr)[1]
 
     def status(self):
-        """Status as of now (a harmless READ of engine 0's CTRL)."""
+        """Status as of now (a harmless READ of engine 0's CTRL in v1, a NOP in v2)."""
+        if self.protected:
+            for _ in range(8):
+                r = self.exchange2(self.nop2())
+                if r.crc_ok:
+                    return r.status
+            raise HostError("frame v2: no intact answer from the chip")
         return self.frame(OP_READ, ENG_BASE[0] + CTRL)[0]
 
     def check_err(self, what=""):
@@ -197,7 +218,7 @@ class ChipHost:
             raise HostError(f"the chip rejected an access ({what}): err flag was set (cleared again)")
 
     def clear_err(self):
-        self.frame(OP_WRITE, IRQ, 1 << 6)             # IRQ status bit 6 = management error, write-one-to-clear; also clears err
+        self.write(IRQ, 1 << 6)                       # IRQ status bit 6 = management error, write-one-to-clear; also clears err
 
     # ------------------------------------------------------------------ frame v2: CRC-16, sequence numbers, pipelined results
     @staticmethod
@@ -331,6 +352,10 @@ class ChipHost:
         """Push one 32-bit word into the engine's TX FIFO. Accepted only if the frame's STATUS shows tx_full = 0; returns True if
         accepted. With retries > 0 a dropped push is resent (each resend is a new frame with a fresh STATUS)."""
         for _ in range(retries + 1):
+            if self.protected:
+                if self.cmd2(OP2_WRITE, ENG_BASE[eng] + TX_DATA, word).code == 0:      # code BUSY (1): the FIFO was full, nothing was done
+                    return True
+                continue
             st, _ = self.frame(OP_WRITE, ENG_BASE[eng] + TX_DATA, word)
             if not st.tx_full[eng]:
                 return True
@@ -347,6 +372,9 @@ class ChipHost:
 
     def pop_rx(self, eng):
         """Pop one word from the engine's RX FIFO: returns the word, or None if the FIFO was empty (nothing popped)."""
+        if self.protected:
+            r = self.cmd2(OP2_READ, ENG_BASE[eng] + RX_DATA)
+            return r.data if r.code == 0 else None                                 # code BUSY (1): the FIFO was empty
         st, rd = self.frame(OP_READ, ENG_BASE[eng] + RX_DATA)
         return rd if st.rx_avail[eng] else None
 

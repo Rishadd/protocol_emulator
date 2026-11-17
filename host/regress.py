@@ -37,6 +37,7 @@ A = [
     ("can_test", [PY, "host/can_test.py"], {}),
     ("uart_workload", [PY, "host/uart_workload.py", "--bauds", "9600", "115200"], {}, dict(final=r"fully PASS", ignore_bad=True)),
     ("uart_rx_workload", [PY, "host/uart_rx_workload.py"], {}, dict(final=r"ALL PASS", ignore_bad=True)),
+    ("uart_rx_check_test", [PY, "host/uart_rx_check_test.py"], {}),                  # start-bit glitch filter, stop-bit (framing) check, break, planted bugs
     ("mgmt_duplex_stress", [PY, "host/mgmt_duplex_stress.py"], {}, dict(final=r"PASS", ignore_bad=True)),
     ("chip_host_demo", [PY, "host/chip_host_demo.py", "--quiet"], {}, dict(final=r"all checks passed")),
     ("ws2812_test", [PY, "host/ws2812_test.py"], {}),
@@ -60,7 +61,7 @@ B = [
 C = [
     ("org192_spi_test", [PY, "host/spi_test.py"], {"FW_ORG": "192"}),
     ("org192_i2c_test", [PY, "host/i2c_test.py"], {"FW_ORG": "192"}),
-    # CAN (112/186 words), JTAG (87) and 1-Wire (79) do not fit at word 192: they run from word 64 (CAN RX then ends at word 250)
+    # CAN (153/190 words), JTAG (87) and 1-Wire (79) do not fit at word 192: they run from word 64 (CAN RX then ends at word 253)
     ("org64_can_test", [PY, "host/can_test.py", "run"], {"FW_ORG": "64"}),
     ("org64_jtag_test", [PY, "host/jtag_test.py", "run"], {"FW_ORG": "64"}),
     ("org192_modbus_test", [PY, "host/modbus_test.py", "tx", "rx", "loop"], {"FW_ORG": "192"}),

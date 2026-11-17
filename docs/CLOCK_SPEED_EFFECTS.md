@@ -70,7 +70,7 @@ Without the variable everything is exactly the 50 MHz behaviour (the generated f
 
 What 40 MHz needed, all in host-side files (no RTL change):
 - **USB low speed.** The line coder's reset value for the bit period is 0x2155 = 33.33 clocks, the 50 MHz number. At 40 MHz the USB line would run at 1.2 Mbit/s and no host would accept it.
-  The USB firmware now writes `LINE PERIOD` (0x1AAB = 26.67 clocks) at start-up when the clock is not 50 MHz (`usb_prog.py`, 2 words more); USB enumeration then passes on the RTL (45/45 checks, 18/18 mutants).
+  The USB firmware now writes `LINE PERIOD` (0x1AAB = 26.67 clocks) at start-up when the clock is not 50 MHz (`usb_prog.py`, 2 words more); USB enumeration then passes on the RTL (45/45 checks, 18/18 mutants at the time; the firmware now has 54 checks on the RTL and 27 mutants).
 - **Firmware tables** that count clocks per microsecond or per bit now follow the clock: WS2812 pulse widths, 1-Wire slots, PS/2 timings, I2C delays, Modbus and UART clocks per bit
   (115200 baud = 347 clocks per bit at 40 MHz, 0.06 % off; 434 at 50 MHz).
 - **Suites that start the simulator themselves** (I2C, line coder, host bridge) did not pass the clock to the testbench and so simulated 50 MHz while checking 40 MHz numbers; they now do.

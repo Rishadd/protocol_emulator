@@ -54,16 +54,16 @@ must catch (a mutant that is not caught is a hole in the test). A suite passes o
 
 | Protocol | Firmware | Cases | Mutants caught | What is checked |
 |---|---|---|---|---|
-| UART TX / RX | 12 / 9 words | workload sweeps | - | cycle-exact frames at 9600 and 115200 baud, RX tolerance +6.0 % / -4.5 % baud error |
+| UART TX / RX | 12 / 15 words | workload sweeps, `uart_rx_check_test` (9 checks, 4 planted bugs) | - | cycle-exact frames at 9600 and 115200 baud, stop-bit check, break event, glitch filter, RX tolerance -4.5 % to +5 % baud error |
 | SPI master + slave, 4 modes | 17 / 18 words | 312 incl. mutants | 64 | all modes, both bit orders, 1..32 bits, minimum timings, engine and full chip |
-| I2C master | 46 words | 60 incl. mutants | 16 | 100 / 400 / 1000 kHz against UM10204 timing, stretching, NACK, repeated start |
+| I2C master | 76 words | 60 incl. mutants, plus the `timeouts` phase | 16 | 100 / 400 / 1000 kHz against UM10204 timing, stretching, NACK, repeated start, bus stuck low / endless stretching: release, `EV\|4`, recovery |
 | **I2C slave** (new) | 108 words | 45 incl. mutants | 16 | write 1..16 bytes, read with slow host, repeated start, every single-bit wrong address, flow control by clock stretching |
-| **SMBus PEC** (new) | 88 words | 23 incl. mutants | 7 | PEC sent / checked / flipped bit detected, bus timing equals the plain master |
+| **SMBus PEC** (new) | 118 words | 23 incl. mutants | 7 | PEC sent / checked / flipped bit detected, bus timing equals the plain master |
 | **Modbus RTU** (new) | 42 words (TX) | 26 incl. mutants | 10 | textbook frame `01 03 00 00 00 0A C5 CD`, 3.5-character silences, +-2 % baud error, bad CRC, short frames, TX engine to RX engine |
 | **1-Wire** (new) | 79 words | 18 incl. mutants | 8 | slot timing measured against the Maxim windows, ROM and scratchpad CRC-8 on chip, corrupted CRC, no device |
 | **JTAG** (new) | 87 words | 21 incl. mutants | 4 | Verilog TAP from IEEE 1149.1, scans of 1..100 bits, pause states, TCK half periods 3 and 40, random walks vs a Python TAP |
-| **CAN 2.0A** (new) | 112 TX / 186 RX words | 47 incl. mutants | 20 | 1 Mbit/s, 500 kbit/s, 200 kbit/s; bit stuffing at every field boundary and behind the CRC, ACK slot, bad CRC, stuff / form errors, remote and extended frames, +-0.15 % clock error with ACK, +-0.3 % data only; engine 0 to engine 1 |
-| **USB low speed** (new) | 203 words + line coder | 45 checks (model and RTL, host rate 0 / +-1.5 %) + 18 planted firmware bugs | 4 | line coder in hardware ([LINE_CODER.md](LINE_CODER.md)); firmware is a packet shuttle, descriptors and requests in host software ([USB_LS_PLAN.md](USB_LS_PLAN.md)); PC-style enumeration of a HID keyboard against an independent host peer model, key reports with DATA toggling, retransmission, NAK, ignored tokens, STALL, bus reset, 2 to 7.5 bit-time turnaround |
+| **CAN 2.0A** (new) | 153 TX / 190 RX words | 64 incl. mutants | 27 | 1 Mbit/s, 500 kbit/s, 200 kbit/s; bit stuffing at every field boundary and behind the CRC, ACK slot, bad CRC, stuff / form errors, remote frames sent and received, arbitration between two engines, extended frames refused, +-0.15 % clock error with ACK, +-0.3 % data only; engine 0 to engine 1 |
+| **USB low speed** (new) | 256 words + line coder | 55 checks on the model, 54 on the RTL (host rate 0 / +-1.5 %) + 27 planted firmware bugs | 4 | line coder in hardware ([LINE_CODER.md](LINE_CODER.md)); firmware is a packet shuttle, descriptors and requests in host software ([USB_LS_PLAN.md](USB_LS_PLAN.md)); PC-style enumeration of a HID keyboard against an independent host peer model, key reports with DATA toggling, retransmission, NAK, ignored tokens (wrong address, damaged packet, wrong CRC-5), OUT data delivered to the software, STALL, bus reset, 2 to 7.5 bit-time turnaround |
 | **WS2812** (new) | 25 words | 15 incl. 5 mutants | 3 | every pulse inside the datasheet windows (T0H 0.40, T1H 0.80, T0L 0.85, T1L 0.45 +-0.15 us), 800 kHz, GRB order MSB first, 50 us latch, strips of 1 to 60 LEDs |
 | **PS/2 device** (new) | 89 words | 28 incl. 8 mutants | 3 | link layer; reactive host model: 11-bit frames with odd parity, clock 30..50 us low and high, data setup / hold, inhibit and resend, host-to-device bytes with acknowledge and parity / framing flags, a software keyboard (reset, ID, LEDs, scan codes); device-to-host also on the RTL |
 | **SWD host** (new) | 161 words | 11 incl. 4 mutants | 3 | line reset, JTAG-to-SWD switch, request / turnaround / ACK / data / parity against a reactive ADIv5 target (DP, MEM-AP, memory): IDCODE, power-up handshake, word and 16-word block transfers with posted reads, WAIT retry, FAULT + ABORT, read parity error |
@@ -93,7 +93,7 @@ Every firmware image can be relocated so that jump targets and the 8-bit PC are 
 | Suite | Result |
 |---|---|
 | UART workload at 9600 and 115200 baud (1,024 distinct bytes, every frame cycle exact against a Python reference) | PASS |
-| UART RX tolerance sweep | PASS (+6.0 % / -4.5 %) |
+| UART RX tolerance sweep | PASS (+5.0 % / -4.5 % with the 15-word receiver; +6.0 % / -4.5 % measured with the first 9-word receiver) |
 | 1 KB full duplex through the management link, host aborts and noise, plus a deliberate host stall that must be detected | PASS |
 | All protocols together, only through the link (UART, SPI modes 0-3, I2C 100 / 400 / 1000 kHz, SPI + I2C at once, host noise and aborts, limit searches) | PASS, 55 of 55 |
 
@@ -203,7 +203,7 @@ Images of every stage, the module maps (where each engine and module sits) and t
 
 - Silicon, FPGA (except UART), gate-level simulation of the final netlist beyond the cocotb tests in section 5 (see 8.4), formal properties.
 - Magic DRC was skipped in the new flow runs (it reports about 116k errors that come from the SRAM macros' own layout); the foundry DRC of the Tiny Tapeout precheck is the check.
-- CAN arbitration and error frames, USB, Ethernet.
+- CAN error frames, extended identifiers and resynchronisation (not implemented).
 - Power: only the liberty-based estimate of the flow, no measurement.
 
 ## 11. Update 2026-10-19: the 8x4 layout, formal, GitHub, shared memory

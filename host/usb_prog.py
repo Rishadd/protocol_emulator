@@ -3,11 +3,12 @@
 (host/usb_device_host.py) decides what the device is by composing the packets it sends.
 
 On the chip (this firmware, built on the line coder, docs/LINE_CODER.md):
-  receive   SYNC, PID with its check bits, tokens (address filter, endpoint 0 / 1), SETUP data with CRC16 check
-  answer    IN: the pending packet if it is for that endpoint, else NAK;  SETUP data, OUT data: ACK;  a packet is kept and sent again on
-            every IN until the host acknowledges it
+  receive   SYNC, PID with its check bits, tokens (CRC-5 check, address filter, endpoint 0 / 1), SETUP and OUT data with CRC16 check
+  answer    IN: the pending packet if it is for that endpoint, else NAK;  SETUP data: ACK;  OUT data: ACK and delivered to the host (NAK when the
+            RX FIFO has no room or an IN packet is still pending); a packet is kept and sent again on every IN until the host acknowledges it
   bus       bus reset (SE0 for about 3 us or more): address back to 0, pending packet dropped
-Not done on the chip: token CRC5 is not checked; OUT data is acknowledged but not passed on; one pending packet at a time (a SETUP drops it).
+Not done on the chip: one IN packet pending at a time (a SETUP drops it; the host software queues the next ones); of an OUT packet only the last 10 bytes
+after the PID are delivered.
 
 Host <-> engine FIFOs (32-bit words, depth 4):
   engine -> host (RX FIFO), events:
@@ -16,6 +17,8 @@ Host <-> engine FIFOs (32-bit words, depth 4):
                                  word1, word2[15:0])
       hdr (0x03xxxxxx)          the pending packet was acknowledged: the same header word the host sent
       0x04000000                bus reset seen
+      0x05hhhhhh + 3 words      OUT data: [23:16] PID of the data packet (0xC3 DATA0, 0x4B DATA1), [11:8] endpoint, [7:0] bytes after the PID including the 2 CRC bytes;
+                                the three words are the last 12 bytes of the shift chain (see usb_device_host.py for the decoding)
   host -> engine (TX FIFO), 4-word items pushed only as a whole:
       word0 = header: [7:0] N bytes of the packet (1..11, PID + data + CRC, without SYNC), [15:8] endpoint, [23:16] kind, [31:24] 0x03
                       kind 0 = packet:  words 1..3 = the N bytes, 4 per word, first byte in the low byte of word 1
@@ -31,6 +34,8 @@ LS_PERIOD = round(666.6667 * FCLK / 1e9 * 256)             # low-speed bit time 
 PID_SETUP, PID_IN, PID_OUT, PID_ACK, PID_NAK, PID_DATA0, PID_DATA1 = 0x2D, 0x69, 0xE1, 0xD2, 0x5A, 0xC3, 0x4B
 RESIDUE = 0x4FFE                      # CRC unit value (CRC-16/USB, after the final XOR) over SETUP data + its CRC = 0xB001 ^ 0xFFFF
 EV_SETUP, EV_RESET = 0x01000000, 0x04000000
+EV_OUT = 0x05000000                   # OUT data delivered: header [23:16] PID byte of the data packet (0xC3 DATA0, 0x4B DATA1), [11:8] endpoint, [7:0] bytes after the PID incl. the 2 CRC bytes; then 3 words = the last 12 bytes
+CRC5_RESIDUE = 0x19                   # CRC unit value (CRC-5/USB, after the final XOR) over a token's 11 bits + its 5 CRC bits
 HDR_TYPE = 0x03000000
 
 
@@ -52,12 +57,24 @@ def wait_eop(a, lbl):
     a.JCC("Z", lbl)
 
 
+def crc_cfg(a, poly, init, xor, fmt):
+    """Program the CRC unit (r0 is the scratch register)."""
+    a.LDI(0, poly); a.CRC("POLY", 0)
+    a.LDI(0, init); a.CRC("INIT", 0)
+    if xor != init:
+        a.LDI(0, xor)
+    a.CRC("XOR", 0)
+    a.LDI(0, fmt);  a.CRC("FMT", 0)
+
+
+def crc16_cfg(a):
+    crc_cfg(a, 0x8005, 0xFFFF, 0xFFFF, 0x6F)         # CRC-16/USB
+
+
 def build():
+    """The USB low-speed device firmware (a packet shuttle on the line coder, docs/USB_LS_PLAN.md); the planted-bug variants are made by host/usb_mutants.py."""
     a = A.Asm()
     # ---- initialisation: CRC unit = CRC-16/USB; the line coder keeps its reset configuration (D+ = pin 0, D- = pin 1, NRZI, stuffing 6, 1.5 Mbit/s)
-    a.LDI(0, 0x8005); a.CRC("POLY", 0)
-    a.LDI(0, 0xFFFF); a.CRC("INIT", 0); a.CRC("XOR", 0)
-    a.LDI(0, 0x6F);   a.CRC("FMT", 0)
     if LS_PERIOD != 0x2155:                       # the reset value is the 50 MHz one: at any other clock the bit period has to be programmed
         a.LDI(0, LS_PERIOD); a.LINE("PERIOD", 0)
 
@@ -101,11 +118,18 @@ def build():
 
     # ---- token: two bytes = address (7) + endpoint (4) + CRC5 (5)
     a.label("tok")
+    crc_cfg(a, 0x05, 0x1F, 0x1F, 0x64); a.CRC("RST", 0)                  # CRC-5/USB over the two token bytes
     a.SETL(2)
     a.label("tk1")
     getb(a, "tk1w", "main")
+    a.CRC("BYTE", 0)
     a.ALU("SHR", 5, imm=8); a.ALU("SHL", 0, imm=8); a.ALU("OR", 5, rs=0)
     a.DJNZ("tk1")
+    a.RGET(0, "CRC"); a.RPUT("LC", 0)                                     # keep the result in the loop counter while the unit is set back to CRC-16
+    crc16_cfg(a)
+    a.RGET(0, "LC")
+    a.ALU("CMP", 0, imm=CRC5_RESIDUE)
+    a.JCC("NZ", "drain")                                                  # damaged token: ignored, the host repeats
     a.ALU("AND", 5, imm=0xFFFF)
     a.ALU("MOV", 0, rs=5); a.ALU("AND", 0, imm=0x7F); a.ALU("CMP", 0, rs=7); a.JCC("NZ", "drain")       # not our address
     a.ALU("SHR", 5, imm=7); a.ALU("AND", 5, imm=15)                                                    # r5 = endpoint
@@ -115,30 +139,55 @@ def build():
     a.ALU("CMP", 6, imm=PID_IN);  a.JCC("Z", "in_h")
     a.ALU("CMP", 6, imm=PID_OUT); a.JCC("Z", "out_h")
 
-    # ---- SETUP (endpoint 0): DATA0 with 8 bytes + CRC16
+    # ---- SETUP (endpoint 0) and OUT (endpoints 0, 1): one receiver for the data packet that follows the token (PID, up to 8 bytes + CRC-16).
+    # The loop counter carries the endpoint (+ 0x10 for SETUP), r1 bits [15:8] the number of bytes after the PID (its low byte stays 0: nothing pending),
+    # r2, r3, r4 the last 12 bytes (a 96-bit shift chain). SETUP drops the packet that was pending; OUT is taken only while none is pending and while
+    # the RX FIFO is empty (room for 4 words), otherwise the data packet is answered with a NAK and the host repeats it.
     a.ALU("CMP", 5, imm=0); a.JCC("NZ", "main")
-    getb(a, "sp1", "main")
-    a.ALU("CMP", 0, imm=PID_DATA0); a.JCC("NZ", "main")
-    a.CRC("RST", 0)
-    a.LDI(1, 0); a.LDI(2, 0); a.LDI(3, 0); a.LDI(4, 0)                    # the pending packet is dropped
-    a.SETL(10)
-    a.label("sp2")
-    getb(a, "sp2w", "main")
+    a.ALU("OR", 5, imm=0x10); a.JMP("dpl")                                # (the pending packet is dropped: r1 is cleared below)
+    a.label("out_h")
+    a.ALU("TST", 1, imm=0xFF); a.JCC("NZ", "out_nak_w")
+    a.label("dpl")
+    a.RPUT("LC", 5)
+    a.label("dpk")
+    getb(a, "dp1", "main")                                                # r0 = PID of the data packet (EOP first: nothing came)
+    a.ALU("MOV", 6, rs=0)
+    a.ALU("CMP", 6, imm=PID_DATA0); a.JCC("Z", "dp2")
+    a.ALU("CMP", 6, imm=PID_DATA1); a.JCC("NZ", "main")                  # not a data packet
+    a.label("dp2")
+    crc16_cfg(a); a.CRC("RST", 0)
+    a.LDI(1, 0); a.LDI(2, 0); a.LDI(3, 0); a.LDI(4, 0)
+    a.label("db")
+    getb(a, "dbw", "dend")                                                # r0 = next byte, EOP -> dend
     a.CRC("BYTE", 0)
     a.ALU("MOV", 5, rs=3); a.ALU("SHL", 5, imm=24); a.ALU("SHR", 2, imm=8); a.ALU("OR", 2, rs=5)     # 96-bit shift chain r2 <- r3 <- r4 <- byte
     a.ALU("MOV", 5, rs=4); a.ALU("SHL", 5, imm=24); a.ALU("SHR", 3, imm=8); a.ALU("OR", 3, rs=5)
     a.ALU("SHL", 0, imm=24); a.ALU("SHR", 4, imm=8); a.ALU("OR", 4, rs=0)
-    a.DJNZ("sp2")
-    wait_eop(a, "spe")
-    a.RGET(0, "CRC"); a.ALU("CMP", 0, imm=RESIDUE); a.JCC("NZ", "main")          # damaged: no answer, the host repeats
-    a.RGET(0, "FIFO"); a.ALU("SHR", 0, imm=3); a.ALU("AND", 0, imm=7); a.JCC("NZ", "main")   # RX FIFO not empty: no room for the event
+    a.ALU("ADD", 1, imm=0x100)                                            # one more byte
+    a.JMP("db")
+    a.label("dend")
+    a.RGET(0, "CRC"); a.ALU("CMP", 0, imm=RESIDUE)
+    a.JCC("NZ", "main")                                                   # damaged: no answer, the host repeats
+    a.RGET(0, "FIFO"); a.ALU("SHR", 0, imm=3); a.ALU("AND", 0, imm=7)    # r0 = words in the RX FIFO
+    a.RGET(5, "LC"); a.ALU("CMP", 5, imm=0x10); a.JCC("NC", "d_out")
+    # SETUP: DATA0, 8 data bytes + 2 CRC bytes, and room for the event
+    a.ALU("CMP", 6, imm=PID_DATA0); a.JCC("NZ", "main")
+    a.ALU("CMP", 1, imm=0xA00); a.JCC("NZ", "main")                       # exactly 10 bytes (r1 = 10 << 8)
+    a.ALU("CMP", 0, imm=0); a.JCC("NZ", "main")                           # RX FIFO not empty: no room for the event
     a.PUSHI(EV_SETUP); a.RPUT("RXF", 2); a.RPUT("RXF", 3); a.RPUT("RXF", 4)
     a.JMP("send_ack")
-
-    # ---- OUT: take the data packet, acknowledge it (the data is not passed on)
-    a.label("out_h")
-    wait_eop(a, "oud")
+    a.label("d_out")
+    a.ALU("CMP", 0, imm=0)
+    a.JCC("NZ", "send_nak")                                               # no room for the event: NAK
+    a.ALU("MOV", 5, rs=1); a.ALU("SHR", 5, imm=8); a.ALU("AND", 5, imm=0xFF)                        # r5 = N
+    a.RGET(0, "LC"); a.ALU("SHL", 0, imm=8); a.ALU("OR", 5, rs=0)        # | endpoint << 8
+    a.ALU("MOV", 0, rs=6); a.ALU("SHL", 0, imm=16); a.ALU("OR", 5, rs=0)  # | the PID byte of the data packet << 16 (0xC3 DATA0, 0x4B DATA1)
+    a.LDI(0, 5); a.ALU("SHL", 0, imm=24); a.ALU("OR", 5, rs=0)           # | EV_OUT
+    a.RPUT("RXF", 5); a.RPUT("RXF", 2); a.RPUT("RXF", 3); a.RPUT("RXF", 4)
     a.JMP("send_ack")
+    a.label("out_nak_w")                                                  # an IN packet is pending: take the data packet, answer NAK
+    wait_eop(a, "onw")
+    a.JMP("send_nak")
 
     # ---- IN: send the pending packet if it is for this endpoint, else NAK
     a.label("in_h")

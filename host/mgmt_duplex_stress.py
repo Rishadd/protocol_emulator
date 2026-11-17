@@ -83,13 +83,15 @@ def run_sim(vvp, d, payload, half_ns=80, rxedges=None, peer_err=0.0, jitter=0,
 
 
 def parse(path):
-    log = dict(T=([], []), E=([], []), W=[], R=[], status={})
+    log = dict(T=([], []), E=([], []), W=[], R=[], RW=[], status={})       # RW: the whole 32-bit RX words (event words have bit 26 set)
     for p in (line.split() for line in open(path)):
         if p[0] in ("T", "E"):
             log[p[0]][0].append(int(p[1]) // CYC_NS)
             log[p[0]][1].append(int(p[2]))
         elif p[0] in ("W", "R"):
             log[p[0]].append(int(p[2]))
+            if p[0] == "R" and len(p) > 3:
+                log["RW"].append(int(p[3]))
         elif p[0] == "STATUS":
             log["status"] = dict(kv.split("=") for kv in p[1:])
     return log

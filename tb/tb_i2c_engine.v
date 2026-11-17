@@ -165,6 +165,7 @@ module tb_i2c_engine;
             @(negedge clk) cfg_we = 0;
         end
         repeat (2) @(posedge clk);
+        #(T_RISE);                                                // the bus nets stay unknown for T_RISE ns after time 0: start the programs on a defined bus
         if (role == 0) begin
             #1 run = 1;
             wait ((nw >= n && idle > 2000) || cyc >= tmax);

@@ -18,7 +18,7 @@
 //           [+RXREL=1: RXEDGES times are relative to the end of program loading]
 //           + host workload knobs (host_knobs.vh: +HOSTGAP_NS +ABORT_EVERY +NOISE_EVERY +BURST)
 // Log: T <ns> <lvl> (P0 line)  E <ns> <lvl> (P1 line)  W <ns> <byte> (TX accepted)
-//      R <ns> <byte> (valid RX read)  STATUS k=v ...
+//      R <ns> <byte> <word> (valid RX read; word = all 32 bits, event words have bit 26 set)  STATUS k=v ...
 module tb_mgmt_duplex;
     // waveform: run vvp with +dump to write build/wave/tb_mgmt_duplex.vcd
     initial if ($test$plusargs("dump")) begin $dumpfile("build/wave/tb_mgmt_duplex.vcd"); $dumpvars(0, tb_mgmt_duplex); end
@@ -192,7 +192,7 @@ module tb_mgmt_duplex;
             if (want_rx || sent >= n) begin
                 frame(OP_RD, 16'h2204, 32'd0);
                 if (st[1]) begin
-                    $fdisplay(fo, "R %0d %0d", $time, rd[31:24]);
+                    $fdisplay(fo, "R %0d %0d %0d", $time, rd[31:24], rd);
                     recv = recv + 1; last_progress = cyc;
                 end else polls = polls + 1;
                 // this STATUS predates the frame's own pop, so it cannot say whether more

@@ -473,28 +473,50 @@ def _find(ws, op, arg, after=0):
 def phase_mutants():
     print("Mutants: broken firmware / pad setup must be caught (400 kHz)")
     rng = random.Random(6)
-    good = ip.master(400)
-    I = lambda op, a=0: sp.OP[op] << 27 | a
-    bit = _find(good, "SETL", 9) + 1                               # bit loop start
-    def m(name, fn, **kw):
-        ws = list(good)
-        fn(ws)
-        case(f"mut {name}", basic_set(rng, 1), 400, prog=ws, expect="fail", **kw)
-    m("bit loop ignores stretching (no WAITH SCL)", lambda ws: ws.__setitem__(_find(ws, "WAITH", 7, bit), I("NOP")),
-      s_stretch_mode=2, s_stretch_ns=3000)
-    m("no ACK check (C flag consumed, ignored)", lambda ws: ws.__setitem__(_find(ws, "SETL", 9) + 7,
-      I("JPO", _find(ws, "SETL", 9) + 8)), s1=dict(nack_at=2))
-    m("samples SDA while SCL is low", lambda ws: ws.__setitem__(slice(bit + 2, bit + 5),
-      [ws[bit + 4], ws[bit + 2], ws[bit + 3]]))
-    m("STOP does not pull SDA low first", lambda ws: ws.__setitem__(_find(ws, "SETLO", 6), I("NOP")))
-    last = max(i for i, w in enumerate(good) if w >> 27 != sp.OP["HALT"])      # image may be padded (FW_ORG)
-    m("t_HD;STA = 0", lambda ws: ws.__setitem__(last - 1, I("WAIT", 0)))
-    m("t_LOW too short (OUT1 0)", lambda ws: ws.__setitem__(bit + 1, I("OUT1", 0)))
+
+    def m(name, mut, **kw):
+        case(f"mut {name}", basic_set(rng, 1), 400, prog=ip.master(400, mut=(mut,)), expect="fail", **kw)
+    m("bit loop ignores stretching (no wait for SCL high)", "no_stretch", s_stretch_mode=2, s_stretch_ns=3000)
+    m("no ACK check (C flag consumed, ignored)", "no_ack_check", s1=dict(nack_at=2))
+    m("samples SDA while SCL is low", "sample_low")
+    m("STOP does not pull SDA low first", "stop_no_sda_low")
+    m("t_HD;STA = 0", "hd_sta_zero")
+    m("t_LOW too short (OUT1 0)", "short_low")
     case("mut pads claimed push-pull (drives SDA/SCL high)", basic_set(rng, 1), 400, pushpull=1, expect="fail")
 
 
+def timeout_case(name, txs, timeout_us, stretch_ns, expect="pass", mut=(), pec=False):
+    """A slave that stretches SCL for stretch_ns after every byte against a master with a time limit of timeout_us: the master must give up
+    (EV_TIMEOUT in the RX FIFO, both lines released, no fault, nothing driven high), at least once and at most once per transaction."""
+    words = [w for t in txs for w in t]
+    prog = ip.master_pec(400, timeout_us=timeout_us, mut=mut) if pec else ip.master(400, timeout_us=timeout_us, mut=mut)
+    L = run_sim("tb_i2c_engine", name, {"HTX": words, "PROG": prog},
+                dict(ROLE=0, N=len(words), S2EN=0, TMAX=50_000_000, S_STRETCH_MODE=1, S_STRETCH_NS=stretch_ns), 1)
+    n = sum(1 for w in L["R"] if w == ip.EV_TIMEOUT)
+    errs = []
+    if not 1 <= n <= len(txs):
+        errs.append(f"{n} timeout event(s) for {len(txs)} transaction(s), expected 1 to {len(txs)}")
+    for k in ("fault", "drive_high", "viol", "timeout"):
+        if L["END"].get(k, "0") != "0":
+            errs.append(f"{k}={L['END'][k]}")
+    return report(name, errs, f"{n} timeout event(s), {len(L['R'])} RX words", expect)
+
+
+def phase_timeouts():
+    print("Time limit on every wait for the bus (clock stretching): the master gives up, releases the lines and reports EV_TIMEOUT")
+    rng = random.Random(7)
+    case("time limit 300 us, no stretching: the normal set passes unchanged", basic_set(rng, 1), 400, prog=ip.master(400, timeout_us=300))
+    case("time limit 300 us, slave stretches 100 us after every byte: completes", basic_set(rng, 1), 400,
+         prog=ip.master(400, timeout_us=300), s_stretch_mode=1, s_stretch_ns=100_000)
+    txs = [W(0x50, [0x30, 1, 2, 3]), W(0x50, [0x31, 4, 5])]
+    timeout_case("time limit 300 us, slave stretches 3 ms: timeout event, lines released", txs, 300, 3_000_000)
+    timeout_case("time limit 1 ms, slave stretches 5 ms: timeout event", txs, 1000, 5_000_000)
+    timeout_case("SMBus master (PEC), time limit 300 us, slave stretches 3 ms: timeout event", txs, 300, 3_000_000, pec=True)
+    timeout_case("mut no timeout event pushed", txs, 300, 3_000_000, expect="fail", mut=("no_timeout_event",))
+
+
 PHASES = dict(selftest=phase_selftest, peers=phase_peers, master=phase_master, chip=phase_chip,
-              mutants=phase_mutants)
+              mutants=phase_mutants, timeouts=phase_timeouts)
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

@@ -24,7 +24,7 @@ Out of scope for now:
 - multi-master arbitration;
 - 10-bit addressing;
 - Hs-mode;
-- SMBus timeouts and PEC;
+- (done after this plan was written: PEC, and a time limit on every bus wait of the master; still open: SMBus clock-low timeout measured on SCL alone);
 - loopback between the two engines;
 - FPGA.
 
@@ -189,7 +189,7 @@ On I2C, sending a 1 means releasing SDA. So **reading a byte is sending 0xFF whi
 
 **RX word per byte:** `[8:0] = {sampled data[7:0], sampled ack}`.
 
-**Structure (as built: 46 words; the estimate of 32 was low):**
+**Structure (as first built: 46 words; the estimate of 32 was low; the master with time limits is now 76 words):**
 ```
 init     : CFG (out=SDA, in=SDA, MSB-first) ; release both ; DIRO both ; WAITH SCL ; WAITH SDA (bus idle)
 next     : PULL ; JPO -> start ; (no START)
@@ -374,7 +374,7 @@ That leaves no room for timing tweaks, so the slave is deferred (D8). Generic wa
 - **Detected:**
   - wrong or absent slave address;
   - speed or timing outside spec (sweeps);
-  - SDA stuck low (master `WAITH` waits forever → host timeout + RUN recovery);
+  - SDA stuck low (the master gives up after `timeout_us`, pushes `EV | 4` and releases the bus; first planned as a host timeout + RUN recovery, replaced by the bounded wait);
   - missing pull-up (line never high → timeout);
   - pad not claimed (nothing on the bus);
   - claim refused while running (`err`);
