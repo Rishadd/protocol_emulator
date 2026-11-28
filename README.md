@@ -7,7 +7,7 @@ WS2812, PS/2 and SWD are firmware, not RTL.
 ## Status (2026-11-29)
 
 The 8x4 tile die is approved, and the chip to submit is the 8x4 version with the logic analyser at 40 MHz (branch `submit/8x4-la-40mhz`, decided 2026-11-12). The whole chip runs on an FPGA board.
-`info.yaml` on `main` still says 50 MHz.
+`main` carries the same `info.yaml` and `src/config.json` as that branch (40 MHz, analyser in).
 
 | | |
 |---|---|
@@ -27,15 +27,14 @@ The repository was cleaned up on 2026-11-29: results and documents of earlier de
 
 | Path | Contents |
 |---|---|
-| `src/` | RTL. `tt_um_protocol_emulator.v` is the chip top; `engine_top.v` the engine (`control_unit`, `alu_unit`, `crc_unit`, `pc_reg`, `fifo`, `shift_reg`, `delay_counter`, `loop_counter`, `line_coder`, `pin_block`); `isa.vh` the opcode table; `imem_shared.v` the shared instruction memory (`instr_mem.v` is the older private-memory variant, used without `SHARED_IMEM`); `mgmt.v`, `spi_slave.v`, `pin_mgr.v`, `dbg_view.v` the management side; `la_block.v`, `la_unit.v` the optional logic analyser. Flow configuration: `config.json`, `pnr.sdc`, `pdn_cfg.tcl`, `floorplan_engines_shared3.json`. `src/fpga/` holds the DE0-Nano tops (`de0_nano_pico_top.v` = whole chip on the Pico bench), the block-RAM stand-in `sram2p_fpga.v` and the UART images. |
+| `src/` | RTL. `tt_um_protocol_emulator.v` is the chip top; `engine_top.v` the engine (`control_unit`, `alu_unit`, `crc_unit`, `pc_reg`, `fifo`, `shift_reg`, `delay_counter`, `loop_counter`, `line_coder`, `pin_block`); `isa.vh` the opcode table; `imem_shared.v` the shared instruction memory (`instr_mem.v` is the older private-memory variant, used without `SHARED_IMEM`); `mgmt.v`, `spi_slave.v`, `pin_mgr.v`, `dbg_view.v` the management side; `la_block.v`, `la_unit.v` the optional logic analyser. Flow configuration: `config.json`, `pnr.sdc`, `pdn_cfg.tcl`. `src/fpga/` holds the DE0-Nano tops (`de0_nano_pico_top.v` = whole chip on the Pico bench), the block-RAM stand-in `sram2p_fpga.v` and the UART program images used by testbenches. |
 | `tb/` | self-checking Icarus testbenches (one per block, engine, management link, `tb_proto.v` and `tb_chip_proto.v` protocol benches, shared-memory and logic-analyser benches), peer models `peer_*.v`, include files `tb_common.vh`, `spi_master.vh`, `shared_imem.vh`. |
 | `host/` | Python. Assembler `asm.py`; models `isa_model.py`, `crc_model.py`, `line_model.py`, `la_model.py`, `can_model.py`, `bus_model.py`; firmware generators `*_prog.py` (one per protocol) and suites `*_test.py`; `regress.py` runs everything. Driving the chip: `chip_host.py` (`ChipHost`, `SimLink`), `shmem_host.py` (placing images in the shared memory), `serial_link.py` + `pico_bridge.py` (real hardware), `fpga_bringup.py`, `la_host.py` + `la_capture.py` (logic analyser, VCD for GTKWave). Mutation tools: `mutation.py`, `*_mutants.py`. |
 | `test/` | cocotb tests for the Tiny Tapeout flow (RTL and gate level; built for the shared-memory chip, program at 0x0400). |
 | `formal/` | SymbiYosys proofs: FIFO, engine, management, pin manager, shared-memory windows, region-go. |
 | `librelane/`, `librelane_plugin_project/` | the layout flow scripts (tool install, run, precheck, pictures) and the custom flow steps (power-stripe bridge, module regions). |
 | `macro/`, `sim/ihp_sram/` | the SRAM macro views and the manufacturer simulation models. |
-| `synth/` | early Yosys area experiments on the real cell library. |
-| `quartus/` | DE0-Nano Quartus projects: `chip_pico` (the whole chip at 40 MHz on the Pico bench, runs on the board), link tests `io_loop`, `spi_link`, `spi_multi`, the slow-capture variant `chip_pico_slow` and older UART projects. |
+| `quartus/` | DE0-Nano Quartus projects: `chip_pico` (the whole chip at 40 MHz on the Pico bench) and `chip_pico_slow` (the same with 1 MHz SignalTap sampling). |
 | `docs/` | architecture, specifications, test plan, user guide (map in `docs/README.md`). |
 | `results/` | the 2026-10-30 regression and the hardware records (index in `results/README.md`). |
 | `instructions.md` | instruction set and firmware of every protocol. |

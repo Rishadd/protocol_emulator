@@ -34,3 +34,7 @@ quartus/*/*.qws
 quartus/*/*.log
 quartus/*/*.bak
 quartus/*/capture*.csv
+
+# built FPGA images, and the board maker's manual (not ours to publish)
+quartus/*/*.sof
+docs/de0_nano_manual.pdf

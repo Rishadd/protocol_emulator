@@ -3,7 +3,7 @@
 Status (2026-11-29): **built.** The shared memory is on `main`, it is the chip's instruction memory (`SHARED_IMEM`), and it ran on the DE0-Nano on 2026-11-28 (all 512 words written and
 read back; windows, faults and exactly-once access PC-checked). The host side is `host/shmem_host.py`, the register map is in [HOST_INTERFACE.md](HOST_INTERFACE.md), and the formal proofs
 are `formal/imem_shared.sby` and `formal/region_go.sby`. Builds without `SHARED_IMEM` use private per-engine memories (some test suites). Sections 1 to 8 are the design as decided
-on 2026-10-19; **section 9 records where the built chip differs, and wins where they disagree.** Sections 10 to 12 are the build log of 2026-10-19: what they list as missing was built later, and the flow scripts they name have been removed (use `librelane/flow_variant_linux.sh`).
+on 2026-10-19; **section 9 records where the built chip differs, and wins where they disagree.**
 
 ## 1. Decisions
 
@@ -156,38 +156,3 @@ These refine the design above; the RTL follows them.
 - **Host layer and model (software, 2026-10-19):** `host/shmem_host.py` (Image, plan, ShmemHost), `host/asm.py` (`words_at(origin)`,
   `REGION()`, absolute 9-bit targets; default encodings unchanged), `host/isa_model.py` (SharedImem, `Engine(..., shared=, start=)`,
   OP_REGION, the window trap, bit 8 of jump targets). Tests: `host/shmem_test.py` and the shared selftest in `isa_model.py`.
-
-## 10. Build log: verification on 2026-10-19
-
-- `tb/tb_imem_shared.v` 18/18; `host/isa_model.py` and `host/shmem_test.py` pass; the default build's unit tests and `chip_host_demo` still pass.
-- **`host/shmem_chip_test.py` passes on the full chip RTL** (SimLink(shared=True)): two images at origins 0 and 300 on the two engines
-  with bit-8 jump targets, START, OP_REGION windows, trap at the window limit, lock, empty/over-range window faults, lock cleared by a
-  hold, host write refused into a running window / accepted outside / refused with both engines running, START write refused while running.
-- Bugs this test found and fixed: `OP_REGION` had no case in the control unit (PC never advanced); a `?:` mux made the window trap X
-  forever in 4-state simulation (now if/else); the host's address stayed on the held engine's port after its write (the held engine
-  must keep reading its start word).
-- **Flow ready, not run:** `PE=/mnt/c/Data/protocol_emulator_shmem bash librelane/flow_variant_wsl.sh <tag> shared` (8x4, macro at
-  x = 509.6, L-shaped engine fences in `src/floorplan_engines_shared.json`). Open: power-stripe alignment over the 685 um macro and timing.
-- **Not yet:** differential RTL-vs-model test in shared mode, `REGION` read / instruction readback, formal proofs.
-
-## 11. Build log: flow smoke test (2026-10-19, run sh1, to the power grid)
-
-`PE=/mnt/c/Data/protocol_emulator_shmem TO=OpenROAD.GeneratePDN bash librelane/flow_variant_wsl.sh sh1 shared` completes: lint, synthesis,
-floorplan with the 2P macro at (509.6, 13.78) FS, macro placement, tap cells, power grid. Problems it found and fixed:
-- the PDK's macro `.v` has a `specify` block Yosys cannot parse: `macro/RM_IHPSG13_2P_512x32_c2_bm_bist/*.v` is a ports-only blackbox, like the 1P one;
-- a program counter that resets to a register value needs an asynchronous-load flop that the library does not have: in shared mode `pc_reg`
-  loads START through a synchronous reset (default build keeps its asynchronous reset to 0);
-- the worktree's flow shell scripts must have LF line endings (autocrlf checkout gave CRLF).
-The grid reports PSM-0069 and unconnected macro power pins, exactly as tt13b / tt14b do with the 1P macros (those runs ended with clean DRC and LVS).
-Next: a full run for DRC, LVS, timing, and congestion with the 685 um macro.
-
-## 12. Build log: layout experiments (2026-10-19)
-
-| Run | Variant | Fences | Global routing | Outcome |
-|---|---|---|---|---|
-| sh1 | `shared` | L-shaped engines (wing beside the macro + band above) | not run (smoke test to the power grid) | config, synthesis, floorplan and PDN work; same PSM warnings as the 1P runs |
-| sh2 | `shared` | L-shaped engines, common logic top centre | demand 319,970 tracks (54 %), overflow 5,726 (Metal3 4,955) | detailed routing 42,461 -> 31,709 -> 30,768 violations, slow: congested, stopped. Cause: each engine stretched over a long thin L, so its ALU, control and FIFOs sat far apart (see the module map) |
-| sh3 | `shared3` | each engine in a compact 475 um column (like tt14b), macro bottom centre x 509.6, common logic above the macro, free channel y 244..300 | demand 192,438 tracks (32 %), overflow 0 (tt14b 198,509 / 0) | detailed routing in progress |
-
-Lesson: the shared macro costs no extra routing as long as each engine stays compact. Use `PE=/mnt/c/Data/protocol_emulator_shmem bash librelane/flow_variant_wsl.sh <tag> shared3`;
-pictures with `librelane/live_images_shared_wsl.sh` (loads the 2P macro's LEF; the standard script hard-codes the 1P one, which left the macro undrawn). `module_map.py` labels the macro "SHARED SRAM (both engines)".

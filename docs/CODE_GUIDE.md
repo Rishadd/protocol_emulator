@@ -13,7 +13,7 @@ written with a Python assembler (`host/asm.py`), tested in simulation against Py
  PC / Pico ──SPI (SCLK, MOSI, CS_N, MISO)──► spi_slave ─► mgmt ─┬─► imem_shared (ONE 512 x 32 memory) ◄── fetch ── engine 0, engine 1
                                                                 ├─► engine FIFOs (TX in, RX out), RUN bits
                                                                 ├─► pin_mgr  (which engine owns which pad, input selects, HOLD, IRQ)
-                                                                └─► la_block (optional logic analyser)
+                                                                └─► la_block (logic analyser)
  engine 0 / engine 1 ──8 logical pins each──► pin_mgr ──► uio[7:0] pads, uo_out[7:1]        (ui_in[7:3], uio[7:0] are the inputs)
 ```
 

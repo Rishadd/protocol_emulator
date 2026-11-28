@@ -22,11 +22,11 @@ Chip to submit (decided 2026-11-12): **8x4 with the logic analyser at 40 MHz, br
 ## Submission and physical design
 - [ ] Read the GitHub `gds` results (layout, precheck, gate-level test) for `main` and `submit/8x4-la-40mhz` (pushed 2026-11-29). The branch has a hold-margin fix after an earlier hold failure on GitHub
 - [ ] Judge the max-slew / max-cap violations seen in the layout runs
-- [ ] `info.yaml` and `src/config.json` on `main` are still the 50 MHz layout without the analyser: decide how the submission branch and `main` come together
+- [x] 2026-11-29: `info.yaml` and `src/config.json` on `main` are now the submission settings (40 MHz, logic analyser); the `.v` sources differ from the branch in comments only
 
 ## Repository (after the 2026-11-29 cleanup)
 - [x] 2026-11-29: old WSL scripts, analysis tools and the old `librelane/config.json` removed
-- [ ] Decide about the old UART FPGA demos (`src/fpga/de0_nano_top.v` and friends, `quartus/protocol_emulator_*`)
+- [x] 2026-11-29: old UART FPGA demos, one-off link tests and early synthesis experiments removed (git history)
 
 ## Not built (optional)
 - [ ] Logic analyser phases 4 to 6: engine debug, protocol sniffers, formal and chip-level mutants ([DEBUG_LA_PLAN.md](DEBUG_LA_PLAN.md))

@@ -9,7 +9,7 @@ counts cycles, shifts bits, and has eight 32-bit registers with an ALU (flags, c
 CRC unit (any width 1-32, polynomial, reflection, init, final XOR) and a register-driven wait. UART, SPI, I2C (master and
 slave), SMBus PEC, Modbus RTU, 1-Wire, JTAG, CAN 2.0A, USB low speed, WS2812, PS/2 and SWD are firmware, not hardware blocks. Both engines fetch from
 one shared 512-word x 32-bit IHP 2-port SRAM macro; each engine may only fetch inside its own window, set by its first instruction (REGION). A pin manager assigns each of the eight protocol pads (`uio[7:0]`) to
-an engine, with an optional open-drain mode, and reports ownership violations. A build option adds an on-chip logic analyser with its buffer in a second SRAM macro. The chip is configured and
+an engine, with an optional open-drain mode, and reports ownership violations. An on-chip logic analyser records pin activity, with its buffer in a second SRAM macro. The chip is configured and
 loaded over a 4-wire SPI management port (frame v1: seven bytes per frame, MSB first, mode 0; a 12-byte frame v2 with CRC-16 and sequence numbers is also accepted, see docs/HOST_INTERFACE.md):
 
 | Pin | Function |

@@ -20,11 +20,11 @@ What exists in `src/`:
 | Pin manager (`pin_mgr.v`) | **Built**: owner, remap and open-drain per pad, input select per engine pin, HOLD, IRQ, sticky violations |
 | Management (`spi_slave.v`, `mgmt.v`) | **Built**: frame v1 (7 bytes) and frame v2 (12 bytes, CRC-16, sequence numbers, retry-safe) |
 | Timestamp and trigger | **Built** (`TSTAMP`, `RPUT TRIG`); no event fabric or deadline unit |
-| Logic analyser (`la_block.v`, `la_unit.v`, build option `-DLA`) | **Built** (phases 1 to 3 and the VCD capture tool); in the layout on the submission branch; engine debug, sniffers and the analyser's formal proofs not built |
+| Logic analyser (`la_block.v`, `la_unit.v`, `LA` define, on in `src/config.json`) | **Built** (phases 1 to 3 and the VCD capture tool); in the submission layout; engine debug, sniffers and the analyser's formal proofs not built |
 | Event fabric, trace, BIST, watchdog, parity | Not built, by decision |
 | Firmware | 13 protocols as generators in `host/*_prog.py` (UART, SPI, I2C, CAN, JTAG, Modbus, 1-Wire, SWD, PS/2, USB, WS2812, ...) |
 | Verification | unit testbenches, differential test against `isa_model.py`, protocol suites, chip-level suites, mutation tests, nine formal proofs. Last all-pass full regression 2026-10-30 (70 suites, `results/regression_2026-10-30/`); the code has changed since and `regress.py` now has 72 suites |
-| Physical design | IHP CMOS5L via LibreLane on an 8x4 die. Submission: logic analyser in, 40 MHz (`submit/8x4-la-40mhz`). `src/config.json` and `info.yaml` on `main` are still the 50 MHz layout without the analyser |
+| Physical design | IHP CMOS5L via LibreLane on an 8x4 die. Submission: logic analyser in, 40 MHz (`src/config.json` and `info.yaml`, the same on `main` and `submit/8x4-la-40mhz`) |
 | FPGA | **the whole chip runs on a DE0-Nano at 40 MHz** (`quartus/chip_pico`, 2026-11-28, Raspberry Pi Pico host): transmit tests judged on SignalTap for UART, Modbus, WS2812, SPI master, JTAG, SWD, I2C master and SMBus; every chip feature PC-checked. No external protocol device yet; 1-Wire, PS/2, CAN timing, 10BASE-T and USB open |
 
 Next: transmit stages 3 and 4 on the FPGA, a clean full regression, RTL freeze 2026-12-13, final flows ([TODO.md](TODO.md)).
@@ -96,7 +96,7 @@ Checked against the public template on the date above:
   question for the organizers.
 - The CMOS5L standard-cell library has 89 cells, site 0.48 x 3.78 um, **no plain flip-flop** (cheapest flop is an
   async-reset `dfrbpq_1`, 48.99 um^2; NAND2 7.26, mux2 18.14, latch 30.84, clock gate 27.22 um^2). All area numbers in this
-  repo come from this library (`synth/`).
+  repo come from this library.
 - The general Tiny Tapeout clock/GPIO pages explicitly describe SKY130 pads.
   Their frequency, drive-current, and voltage numbers are not CMOS5L evidence.
   The memory guide likewise labels its SRAM tables SG13G2 and warns that
@@ -752,7 +752,7 @@ rough DFF-per-tile examples are not a CMOS5L capacity model, but they reinforce
 why the challenge's logic-cell estimate must not be treated as a memory budget.
 Do not commit to this storage configuration solely from nominal tile area.
 
-**Measured 2026-10-11** (Yosys, real CMOS5L library, hierarchy kept, no CTS/buffers; reproduce with `synth/run_synth.sh`):
+**Measured 2026-10-11** (Yosys, real CMOS5L library, hierarchy kept, no CTS/buffers; the scripts are in the git history):
 the chip as built is **414,137 um^2, 15,516 cells, 5,091 flops** = 57.5 % of the nominal 720,000 um^2. The two flop
 instruction memories are **331,909 um^2 (80 %)**; the four FIFOs 40,843; everything else (engines, shifters, management,
 SPI) 41,385. At the template's 60 % placement density the usable cell budget is about 430k um^2 at best, so the flop-based

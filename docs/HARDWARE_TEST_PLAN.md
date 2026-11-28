@@ -11,7 +11,7 @@ Everything marked *(proposal)* is a suggestion, not a decision.
 | Host library `host/chip_host.py`, guided tour `chip_host_demo.py` | built, runs against the RTL in simulation |
 | Hardware link: Raspberry Pi Pico as a dumb SPI master (`host/pico_bridge.py`) + PC side `host/serial_link.py` | **run on hardware 2026-11-28** against an echo design on the DE0-Nano, 1 MHz, no wrong reply (section 1.2) |
 | First FPGA checks `host/fpga_bringup.py` (alive, ID, scratch register, counting programs, blink) | **pass on the DE0-Nano, 2026-11-28** (section 1.3); `host/hw_test_chip.py` goes further |
-| Quartus projects | **`quartus/chip_pico` = the whole chip for this bench** (section 1.3); `chip_pico_slow` = the same with 1 MHz SignalTap sampling; link tests `io_loop`, `spi_link`, `spi_multi`; older UART demo projects |
+| Quartus projects | **`quartus/chip_pico` = the whole chip for this bench** (section 1.3); `chip_pico_slow` = the same with 1 MHz SignalTap sampling |
 | Pico MicroPython host library (a library running on the Pico itself) | not written; the PC drives the chip through the bridge |
 | Silicon | none until the shuttle returns (March 2027 at the earliest) |
 
@@ -34,12 +34,12 @@ All of them use their own small FPGA design, **not the chip**. Details and logs:
 
 | Test | Design and script | Result |
 |---|---|---|
-| Wiring: four square waves, each direction | `quartus/io_loop`, `host/pico_io_loop.py` | pass; SignalTap waveforms |
-| One-byte SPI, 1 MHz, KEY1 selects the reply | `quartus/spi_link`, `host/pico_spi_link.py` | pass, 150 transfers; SignalTap checked with KEY1 released |
-| Frames of 1 to 32 bytes at 100 kHz, 1 MHz, 2.4 MHz | `quartus/spi_multi`, `host/pico_spi_multi.py` | pass, about 297,000 frames; SignalTap matched at 1 and 2.4 MHz |
-| PC to Pico bridge to FPGA, 1 MHz | `quartus/spi_multi`, `host/hw_test_bridge.py` | pass, 49,142 frames; 12-byte round trip about 1.4 ms. A non-hex line stopped the bridge: fixed and retested the same day (it answers `E <reason>`) |
+| Wiring: four square waves, each direction | one-off design | pass; SignalTap waveforms |
+| One-byte SPI, 1 MHz, KEY1 selects the reply | one-off design | pass, 150 transfers; SignalTap checked with KEY1 released |
+| Frames of 1 to 32 bytes at 100 kHz, 1 MHz, 2.4 MHz | one-off design | pass, about 297,000 frames; SignalTap matched at 1 and 2.4 MHz |
+| PC to Pico bridge to FPGA, 1 MHz | one-off design | pass, 49,142 frames; 12-byte round trip about 1.4 ms. A non-hex line stopped the bridge: fixed and retested the same day (it answers `E <reason>`) |
 
-**Rules for the bench.** Load the matching FPGA design before running a Pico script: `pico_io_loop.py` drives GP16, which every SPI design (and the chip)
+These one-off designs and their Pico scripts were removed once the link was proven (they are in the git history, commit `8b01f7b`).
 drives as MISO: **never run it with `chip_pico` loaded**. Since 2026-11-28 the Pico's `main.py` is the bridge; any `mpremote` command stops it, and
 `python -m mpremote connect COM7 reset` starts it again. FPGA programming over JTAG is lost at power-off.
 

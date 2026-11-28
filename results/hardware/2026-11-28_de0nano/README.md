@@ -9,15 +9,15 @@ Repository: `main` at 955ae4d plus the bring-up files of this day, not committed
 |---|---|---|---|
 | io_loop: 500 Hz, 1, 2, 4 kHz on the four wires, Pico drives | SignalTap, 1 us per sample | waveforms at the expected rates | seen in the user's screenshots and screen recording (not copied here) |
 | io_loop: FPGA drives while KEY1 is held | Pico measures the period | 500.1 / 999.8 / 2000.0 / 4000.0 Hz, PASS | Pico output pasted by the user |
-| spi_link: 1 byte per frame, 1 MHz | 150 transfers: 104 echo (KEY1 up), 46 fixed byte 0x3C (KEY1 held) | 0 errors | Pico output pasted by the user; the log here is an earlier run with KEY1 released only; SignalTap checked only with KEY1 released |
-| spi_multi, Pico alone | 7, 12 and 1..32 byte frames; 100 kHz, 1 MHz, 2.4 MHz (2.5 MHz requested) | about 297,000 frames, 3.5 MB each way, 0 bad frames; shortest CS_N high time about 25 us | `pico_*.log` |
-| spi_multi, SignalTap | captures at 1 MHz and 2.4 MHz | bytes on the pins equal the FPGA's rx/tx registers in every complete frame | `decode_*.txt` |
-| PC to Pico bridge to FPGA, 1 MHz | 49,142 checked frames (random 7, 12, 1..32 bytes, ChipHost v2 frame bytes, patterns, pause, port reopen) | 0 wrong replies; 12-byte round trip median 1.35 to 1.48 ms | `bridge_*.log` |
-| bridge, bad input | line `F zz` | **bridge script stops (traceback)**; Ctrl-C, Ctrl-D recovers it | `bridge_full.log` |
-| bridge, SignalTap | 2 x 8 captures | all 16 frames equal the PC's record, but **Quartus reported JTAG data integrity errors (12852) in both sets**: not a clean pass | `bridge_decode*.txt` |
+| spi_link: 1 byte per frame, 1 MHz | 150 transfers: 104 echo (KEY1 up), 46 fixed byte 0x3C (KEY1 held) | 0 errors | Pico output pasted by the user; SignalTap checked only with KEY1 released |
+| spi_multi, Pico alone | 7, 12 and 1..32 byte frames; 100 kHz, 1 MHz, 2.4 MHz (2.5 MHz requested) | about 297,000 frames, 3.5 MB each way, 0 bad frames; shortest CS_N high time about 25 us | numbers recorded here |
+| spi_multi, SignalTap | captures at 1 MHz and 2.4 MHz | bytes on the pins equal the FPGA's rx/tx registers in every complete frame | numbers recorded here |
+| PC to Pico bridge to FPGA, 1 MHz | 49,142 checked frames (random 7, 12, 1..32 bytes, ChipHost v2 frame bytes, patterns, pause, port reopen) | 0 wrong replies; 12-byte round trip median 1.35 to 1.48 ms | numbers recorded here |
+| bridge, bad input | line `F zz` | **bridge script stops (traceback)**; Ctrl-C, Ctrl-D recovers it | numbers recorded here |
+| bridge, SignalTap | 2 x 8 captures | all 16 frames equal the PC's record, but **Quartus reported JTAG data integrity errors (12852) in both sets**: not a clean pass | numbers recorded here |
 
 Not covered: 100 kHz frames on SignalTap (longer than the capture window), exactly 2.5 MHz.
-Raw SignalTap CSV exports stay in `quartus/spi_multi/logs/` (local only).
+The raw logs of these link tests, and the one-off designs, were removed on 2026-11-29 (git history, commit `8b01f7b`).
 
 ## Part 2: the whole chip (`quartus/chip_pico`), same day
 
@@ -29,7 +29,7 @@ Chip sources of `main` (identical `.v` files on `submit/8x4-la-40mhz`), `SHARED_
 | `fpga_bringup.py --port COM7` | PASS (ID 0x50454D31, VERSION 0x201) | `chip_fpga_bringup.log` |
 | `hw_test_chip.py --port COM7` seeds 1, 2, 3 | PASS, 52,558 frames, no damaged frame | `chip_hw_test_run*.log` |
 | Random-data link soak, engines idle / running | 28,000 + 28,000 frames, no error | `chip_link_soak.log` |
-| bridge after the bad-input fix | PASS, `F zz` answered with `E non-hex digit` | `bridge_after_fix.log` |
+| bridge after the bad-input fix | PASS, `F zz` answered with `E non-hex digit` | numbers recorded here |
 
 **Failures seen before these runs (kept for the record, no log file saved of the first two):**
 1. `hw_test_chip.py`, first board run: steps 1 to 3 passed, step 4 stopped with "the chip rejected an access (load_image c0)".
