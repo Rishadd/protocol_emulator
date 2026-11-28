@@ -1,0 +1,3 @@
+QUARTUS_VERSION = "20.1"
+# SPI link check (Pico master <-> DE0-Nano slave)
+PROJECT_REVISION = "spi_link"

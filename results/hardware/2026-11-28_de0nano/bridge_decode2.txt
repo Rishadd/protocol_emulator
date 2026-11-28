@@ -1,0 +1,41 @@
+logs/bridge2/capture_1.csv: 1 complete frame(s)
+  frame 1: 12 bytes, CS_N low 133.26 us, SCK period 1000.0 ns
+    MOSI AA D2 47 63 94 19 B3 42 71 CB BB B3
+    MISO 3B 2A 41 51 E0 4C 87 96 34 BC 42 6D
+  pins vs rx_byte/tx_byte and 0 echo check(s): 0 error(s); frame_bad high in 0 samples
+logs/bridge2/capture_2.csv: 1 complete frame(s)
+  frame 1: 12 bytes, CS_N low 134.34 us, SCK period 1000.0 ns
+    MOSI 1C D6 17 83 73 6B 32 F9 3F E2 F1 18
+    MISO 4E 28 79 6C 63 80 00 5C 13 66 01 89
+  pins vs rx_byte/tx_byte and 0 echo check(s): 0 error(s); frame_bad high in 0 samples
+logs/bridge2/capture_3.csv: 1 complete frame(s)
+  frame 1: 12 bytes, CS_N low 134.54 us, SCK period 1000.0 ns
+    MOSI 0B 5B EE DC 2C 29 C9 D0 E0 E9 0E 3C
+    MISO 72 DD EF 3C ED 93 3F 46 C9 1F 2B AC
+  pins vs rx_byte/tx_byte and 0 echo check(s): 0 error(s); frame_bad high in 0 samples
+logs/bridge2/capture_4.csv: 1 complete frame(s)
+  frame 1: 12 bytes, CS_N low 133.82 us, SCK period 1000.0 ns
+    MOSI 7B 33 87 62 7F A9 54 A5 EE 79 E3 98
+    MISO 58 6D AD 50 32 36 DB EE 4A C2 C5 CD
+  pins vs rx_byte/tx_byte and 0 echo check(s): 0 error(s); frame_bad high in 0 samples
+logs/bridge2/capture_5.csv: 1 complete frame(s)
+  frame 1: 12 bytes, CS_N low 133.36 us, SCK period 1000.0 ns
+    MOSI 8C 0B C7 14 9A 36 52 B4 41 F9 8A A9
+    MISO C8 87 24 2E BE 97 84 54 05 23 21 68
+  pins vs rx_byte/tx_byte and 0 echo check(s): 0 error(s); frame_bad high in 0 samples
+logs/bridge2/capture_6.csv: 1 complete frame(s)
+  frame 1: 12 bytes, CS_N low 134.50 us, SCK period 1000.2 ns
+    MOSI 99 27 40 82 DD 29 69 E7 36 EE D2 95
+    MISO 6E 0A 37 B8 81 53 54 44 DA 71 82 96
+  pins vs rx_byte/tx_byte and 0 echo check(s): 0 error(s); frame_bad high in 0 samples
+logs/bridge2/capture_7.csv: 1 complete frame(s)
+  frame 1: 12 bytes, CS_N low 135.18 us, SCK period 1000.0 ns
+    MOSI F7 12 7B C7 D6 34 38 19 62 D6 E0 B8
+    MISO 71 A8 46 01 A6 4B E9 5A D1 EB A4 D4
+  pins vs rx_byte/tx_byte and 0 echo check(s): 0 error(s); frame_bad high in 0 samples
+logs/bridge2/capture_8.csv: 1 complete frame(s)
+  frame 1: 12 bytes, CS_N low 131.92 us, SCK period 1000.0 ns
+    MOSI 5A 95 AE 8D ED F5 68 85 36 03 F2 C9
+    MISO 34 DA D2 A3 75 97 97 0A 64 1F 54 67
+  pins vs rx_byte/tx_byte and 0 echo check(s): 0 error(s); frame_bad high in 0 samples
+ALL CAPTURES: 8 complete frames, MATCH

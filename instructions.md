@@ -196,7 +196,8 @@ addr  mnemonic       note
 
 Bit period = D+2 cycles (`IN1 D` + `DJNZ`). Words 3, 6 and 7 change with baud (`g`, `W2`, `D`).
 After 8 x `IN1` LSB-first the byte sits in **bits [31:24]** of the RX FIFO word (the host shifts it down). A byte whose stop bit was low is followed by the
-event word `0x04000001`; a break is the byte `0x00` followed by that event. A start-bit glitch shorter than half a bit is ignored.
+event word `0x04000001`; a break is the byte `0x00` followed by that event. A received byte is `byte << 24` (low 24 bits zero), so bit 26 alone does not
+identify an event (a byte with bit 2 set has it): test the low 24 bits. A start-bit glitch shorter than half a bit is ignored.
 Tolerates about -4.5 % to +5 % of peer baud error (measured by `host/uart_rx_workload.py`).
 
 **Reset trap:** the input synchronizer resets to 0, so just after reset an idle line looks like a start bit and corrupts the

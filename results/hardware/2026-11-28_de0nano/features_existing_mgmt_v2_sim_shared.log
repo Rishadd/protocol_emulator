@@ -1,0 +1,16 @@
+--- identification, scratch, v1 next to v2
+  FAIL  CAPABILITY 0x40020002: 2 engines, 256 words, FIFO depth 4
+--- damaged frames never execute
+--- exactly once: retry, gap, conflict, NOP
+  FAIL  a push frame sent three times runs once: the echo engine returns []
+  FAIL  the pop ran once and returned 21 (got 0)
+  FAIL  NOPs show the result again and again without changing anything
+  FAIL  the next pop returns 31: nothing was popped twice
+--- result codes
+  FAIL  instruction write to a running engine: code 2 (expected 4)
+--- real use: program, run and a FIFO stream with v2 frames
+  FAIL  instruction words written and RUN set with pipelined frames
+  FAIL  12 words through the echo engine in order: []...
+      2000 frames for the stream
+236 checks, 8 failed
+RESULT mgmt_v2_test: FAIL (228/236 checks)

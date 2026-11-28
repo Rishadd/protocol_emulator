@@ -1,0 +1,16 @@
+Fitter Status : Successful - Sat Nov 28 20:46:00 2026
+Quartus Prime Version : 20.1.1 Build 720 11/11/2020 SJ Lite Edition
+Revision Name : chip_pico
+Top-level Entity Name : de0_nano_pico_top
+Family : Cyclone IV E
+Device : EP4CE22F17C6
+Timing Models : Final
+Total logic elements : 10,803 / 22,320 ( 48 % )
+    Total combinational functions : 10,148 / 22,320 ( 45 % )
+    Dedicated logic registers : 3,283 / 22,320 ( 15 % )
+Total registers : 3283
+Total pins : 23 / 154 ( 15 % )
+Total virtual pins : 0
+Total memory bits : 24,576 / 608,256 ( 4 % )
+Embedded Multiplier 9-bit elements : 0 / 132 ( 0 % )
+Total PLLs : 1 / 4 ( 25 % )

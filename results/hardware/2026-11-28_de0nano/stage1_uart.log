@@ -1,0 +1,6 @@
+UART
+  OK    115200 baud, 55 A5 00 FF                       decoded 55 a5 00 ff; bit = 347 clocks = 8.675 us (115274 baud)   [uart_a_1_1.csv]
+  OK    115200 baud, 41 80 01 7E                       decoded 41 80 01 7e; bit = 347 clocks = 8.675 us (115274 baud)   [uart_b_2_1.csv]
+  OK    1000000 baud, DE AD BE EF                      decoded de ad be ef; bit = 40 clocks = 1.000 us (1000000 baud)   [uart_c_3_1.csv]
+  OK    WRONG: bit time 3 % too long                   rejected: byte 0x55: edges [357, 714, 1071] clocks after the start edge are not multiples of 347   [uart_x_4_1.csv]
+RESULT hw_stage1: PASS   (4 of 4 cases as expected)

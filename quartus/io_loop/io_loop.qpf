@@ -1,0 +1,5 @@
+QUARTUS_VERSION = "20.1"
+DATE = "12:00:00  November 28, 2026"
+
+# Project for the preliminary IO loop check (Pico <-> DE0-Nano, four wires).
+PROJECT_REVISION = "io_loop"

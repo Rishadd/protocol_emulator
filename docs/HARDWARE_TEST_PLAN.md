@@ -1,6 +1,6 @@
 # Hardware test plan: from simulation to silicon
 
-Draft 2026-11-12 (to be edited by the project owner). Chip: 8x4 tiles, shared 512x32 memory, logic analyser, clock promise 40 MHz.
+Draft 2026-11-12 (to be edited by the project owner); status and wiring updated 2026-11-28. Chip: 8x4 tiles, shared 512x32 memory, logic analyser, clock promise 40 MHz.
 Dates (user's targets): RTL freeze **2026-12-13**, chip ready **2026-12-30**, challenge deadline **2027-01-18**, shuttle (March 2027, subject to the foundry).
 Everything marked *(proposal)* is a suggestion, not a decision.
 
@@ -9,13 +9,156 @@ Everything marked *(proposal)* is a suggestion, not a decision.
 | Item | State |
 |---|---|
 | Host library `host/chip_host.py`, guided tour `chip_host_demo.py` | built, runs against the RTL in simulation |
-| Hardware link: Raspberry Pi Pico as a dumb SPI master (`host/pico_bridge.py`) + PC side `host/serial_link.py` | written; **not yet run on a real board** (needs a Pico and `pyserial`) |
-| First FPGA checks `host/fpga_bringup.py` (alive, ID, scratch register, counting programs, blink) | passes in simulation (`--sim`); on the DE0-Nano only the UART design has run |
-| Quartus projects `quartus/*.qpf` | exist for the earlier designs (UART duplex, RX); **no project for the full shared-memory chip yet** |
+| Hardware link: Raspberry Pi Pico as a dumb SPI master (`host/pico_bridge.py`) + PC side `host/serial_link.py` | **run on hardware 2026-11-28** against an echo design on the DE0-Nano, 1 MHz, no wrong reply (section 1.2) |
+| First FPGA checks `host/fpga_bringup.py` (alive, ID, scratch register, counting programs, blink) | **pass on the DE0-Nano, 2026-11-28** (section 1.3); `host/hw_test_chip.py` goes further |
+| Quartus projects `quartus/*.qpf` | **`quartus/chip_pico` = the whole chip for this bench** (section 1.3); link tests `io_loop`, `spi_link`, `spi_multi`; UART designs; `pe_chip` = older whole-chip project (50 MHz, no analyser, GPIO_2 header; not usable as it stands, section 1.3) |
 | Pico MicroPython library `pe_chip` (TODO F2) | not written |
 | Silicon | none until the shuttle returns (March 2027 at the earliest) |
 
+### 1.1 Bench setup (as wired on 2026-11-28)
+
+DE0-Nano GPIO-1 header (JP2), Raspberry Pi Pico 2 W (MicroPython 1.29, `COM7` on the Windows machine). Pin numbers checked against Terasic's manual
+(`docs/de0_nano_manual.pdf`, Figure 3-8 and Table 3-7). 3.3 V signals only.
+
+| Pico | Wire | JP2 pin | FPGA pin | Signal |
+|---|---|---|---|---|
+| GP16 | purple | 24 (GPIO_119) | PIN_L15 | MISO (FPGA to Pico) |
+| GP17 | orange | 26 (GPIO_121) | PIN_P16 | CS_N |
+| GP18 | red | 28 (GPIO_123) | PIN_N16 | SCLK |
+| GP19 | white | 22 (GPIO_117) | PIN_K16 | MOSI |
+| GND | brown | 30 | - | ground |
+
+### 1.2 Link tests done on this bench
+
+All of them use their own small FPGA design, **not the chip**. Details and logs: `results/hardware/2026-11-28_de0nano/`.
+
+| Test | Design and script | Result |
+|---|---|---|
+| Wiring: four square waves, each direction | `quartus/io_loop`, `host/pico_io_loop.py` | pass; SignalTap waveforms |
+| One-byte SPI, 1 MHz, KEY1 selects the reply | `quartus/spi_link`, `host/pico_spi_link.py` | pass, 150 transfers; SignalTap checked with KEY1 released |
+| Frames of 1 to 32 bytes at 100 kHz, 1 MHz, 2.4 MHz | `quartus/spi_multi`, `host/pico_spi_multi.py` | pass, about 297,000 frames; SignalTap matched at 1 and 2.4 MHz |
+| PC to Pico bridge to FPGA, 1 MHz | `quartus/spi_multi`, `host/hw_test_bridge.py` | pass, 49,142 frames; 12-byte round trip about 1.4 ms. A non-hex line stopped the bridge: fixed and retested the same day (it answers `E <reason>`) |
+
+**Rules for the bench.** Load the matching FPGA design before running a Pico script: `pico_io_loop.py` drives GP16, which every SPI design (and the chip)
+drives as MISO: **never run it with `chip_pico` loaded**. Since 2026-11-28 the Pico's `main.py` is the bridge (the LED blink it replaced is `pico/main.py`); any `mpremote` command stops it, and
+`python -m mpremote connect COM7 reset` starts it again. FPGA programming over JTAG is lost at power-off.
+
+### 1.3 The whole chip on the DE0-Nano (H1, 2026-11-28)
+
+`quartus/chip_pico`, top `src/fpga/de0_nano_pico_top.v`: the chip sources unchanged, built with `SHARED_IMEM` and `LA` as submitted; PLL 50 -> 40 MHz;
+management SPI on the pins of 1.1; `ui_in[7:3]` tied low (HOLD is enabled after reset and must not float); protocol pads `uio[7:0]` on the FPGA pins
+B16 C14 C16 C15 D16 D15 D14 F15 (2x13 header, **positions still to be checked in the manual before wiring a peer**), IRQ on F14. KEY0 resets.
+LEDs: 0 IRQ, 1 FPGA heartbeat, 2 chip heartbeat, 3 management error, 4/5 engine 0/1 running, 6/7 engine 0/1 halted or fault.
+
+| Item | Result |
+|---|---|
+| Fit and timing | 10,803 logic elements (48 %), 24,576 memory bits, 40 MHz met with 5.7 ns setup slack (slow, 85 C) |
+| Simulation before the board | `tb/tb_de0_nano_pico_top.v`, `tb/tb_sram2p_fpga.v` (399,995 checks), `fpga_bringup.py --sim`, `la_chip_test.py`, `shmem_test.py`, `shmem_chip_test.py` (`PE_FPGA=1`), `hw_test_chip.py --sim`: pass |
+| `fpga_bringup.py --port COM7` | pass (step 5 only starts the blink program) |
+| `hw_test_chip.py --port COM7`, three runs | pass; all 512 memory words both ways, memory access beside a running engine, 50 two-engine rounds per run, chip clock 40.03 to 40.06 MHz, logic-analyser level widths exact to the clock |
+
+Needed to get there: `src/fpga/sram2p_fpga.v` rewritten so that Quartus 20.1 puts the instruction memory into block RAM (before, it built it from
+registers: 50,371 logic elements on a 22,320 device, so `pe_chip` could not have fitted). `pe_chip.qsf` also still assigns PIN_F16, which the fitter
+reserves (nCEO), and leaves the HOLD input floating.
+
+**Open:**
+- **Damaged frames, cause unknown.** In the first board runs the management error flag stopped a test while it was loading a program. The chip had counted
+  2 CRC errors; in a second case the flag came on without a counted error, together with one reply with a bad CRC (possibly a 12-byte frame whose first bit
+  was received as 0 and which the chip therefore took as frame v1; not shown). Not reproduced afterwards in about 136,000 frames.
+- **Host library on a real wire.** `ChipHost.check_err()` reports any set error flag as "the chip rejected an access", also when a damaged frame was
+  detected and resent successfully by frame v2. So one bad frame can abort `load_image`. Not changed yet. Matters for silicon too.
+- Stopping an engine does not empty its RX FIFO: a test must drain it first (`hw_test_chip.py` does).
+
+**Live dashboard:** `python host/link_monitor.py` shows in a browser what is happening in the chip: both engines (state, program counter, disassembled
+program), pins, program memory map, events, registers and every frame. It is built from the frames tests send (copies from `serial_link.py` over UDP on
+the same computer) and, while no test sends, from its own read-only 7-byte reads of status registers (never a FIFO; does not touch the v2 numbering;
+switchable on the page or with `--no-probe`; switch it off while `mpremote` needs the port). Program memory cannot be read that way, so the memory view
+shows only what crossed the link. It does not measure the wires; SignalTap does.
+
+### 1.4 How protocol tests are judged (rules of 2026-11-28)
+
+- **Pass or fail comes from SignalTap captures.** Chip status words, register read-back and the on-chip logic analyser are not evidence for a protocol test.
+- For large tests (thousands of messages) the PC may check every reply, with SignalTap checking selected examples; such results are labelled "PC-checked".
+- A capture during which Quartus reports a JTAG data integrity error (12852) is rejected. Close the SignalTap window of the Quartus GUI during scripted captures.
+- Each protocol test also sends one deliberately wrong waveform, which the same check must reject.
+- Present phase: **transmit only, nothing connected to the protocol pins.** Later: one engine transmits and another receives on the same FPGA, joined by
+  wires between 40-pin header pins (move the pads there first; check that no two outputs can drive against each other; about 330 ohm in series).
+
+| Stage | Content (transmit only) |
+|---|---|
+| 0 | SignalTap can be trusted (done, below) |
+| 1 | UART, Modbus RTU, WS2812, SPI master (4 modes) |
+| 2 | JTAG, SWD, I2C master and SMBus (done) |
+| 3 | 1-Wire, PS/2 device, CAN |
+| 4 | 10BASE-T transmit |
+| 5 | two engines transmitting at once (done for four pairs of stage 1 protocols and for virtual-wire pairs) |
+
+Not testable in this phase: SPI slave and I2C slave (need a clock from a peer), all receivers, USB (needs a host). Limits: 16,384 samples at 40 MHz are
+410 us (slower signals need a slower sample clock); the TX FIFO holds 4 words and the bridge delivers about one word per 1.4 ms, so a Modbus frame is kept
+to 3 data bytes and a WS2812 update to 4 LEDs; the firmware generators must be run with `PROTO_FCLK=40e6`.
+
+**Stage 0, done 2026-11-28** (`python host/hw_stage0.py --port COM7`; capture module `host/stap.py`; SignalTap setup `quartus/chip_pico/make_stp.py`:
+`pad[7:0]`, `uio_oe[7:0]`, the 4 management SPI wires, sample clock `clk40`, 16,384 samples; trigger chosen per capture without a new build):
+released pins read undriven and high; all 8 pins and all pulse widths, gaps and the loop period exact to the clock; a pulse one clock too long rejected
+with the pin named; 10 repeated captures exact; chip replies decoded from the wires equal to the PC's record. No JTAG integrity error with the GUI
+closed. Passed twice (the second time with the dashboard running). With SignalTap in the build: 11,737 logic elements (53 %), 40 MHz met (5.9 ns slack).
+**Stage 1, done 2026-11-28** (`python host/hw_stage1.py --port COM7`): 19 of 19 cases as expected, in two complete runs of UART, Modbus, WS2812
+and SPI (each group first alone, then all together); every case judged from its capture. Engine 0 only; pads `uio[0]` (UART, Modbus, WS2812) and
+`uio[2]`, `[3]`, `[5]` (SPI SCLK, MOSI, CS). No pin but the claimed ones was driven.
+
+| Protocol | Right cases | Measured | Wrong case, rejected |
+|---|---|---|---|
+| UART 8N1 | 115200 (two data sets), 1,000,000 baud | bit = 347 clocks (115,274 baud, +0.06 %) and 40 clocks | bit time 3 % long |
+| Modbus RTU | 2 bytes at 115200, 3 bytes at 230400, two 1-byte frames at 460800 | bytes and CRC-16 against `crc_model.py`; pause inside a frame 0.35 us; between frames 4.42 characters | CRC bytes swapped |
+| WS2812 | 4 pixels; 2 pixels, latch, 1 pixel | high 16 / 32 clocks (400 / 800 ns), low 34 / 18, latch 60.8 us; datasheet windows (`ws2812_test.decode`) | high time of a 0 too long |
+| SPI master | modes 0 to 3 (8 bit), mode 0 16 bit LSB first, mode 3 32 bit, mode 0 at h=0 | data by `spi_test.decode`; 3.08 MHz (6 / 7 clock phases), 8.00 MHz at h=0 | mode 1 program judged as mode 0 |
+
+Not covered by Stage 1: baud rates too slow for the 410 us window (9600), more than 4 queued words (longer messages, more than 4 LEDs), what SPI receives
+on MISO, engine 1, electrical levels.
+
+**Finding (Modbus):** `modbus_tx` keeps 4 character times of silence at every baud rate. The Modbus serial line specification recommends fixed times above
+19200 baud (t1.5 = 750 us, t3.5 = 1.75 ms); at 460800 baud the firmware's gap is 96 us. A strict receiver may not separate such frames. Not changed.
+
+**Stage 2, done 2026-11-28** (`host/hw_stage2.py`; JTAG, SWD, I2C master, SMBus PEC on **both engines**, the Stage 1 cases again on
+both engines, and four pairs sent by both engines at once). Final full run: `RESULT hw_stage2: PASS   (136 of 136 checks as expected; 96 judged on SignalTap, 40 PC-checked)`. Engine 1 uses pads = logical XOR 4 (pin remap + input selection).
+Cases "with partner" use a **virtual wire inside the FPGA** between pad k and k+4: the other engine answers (I2C slave of `i2c_prog.py`; a small SWD
+target written in `hw_stage2.py`). JTAG TDO is looped from TDI through input selection (its returned words are PC-checked). I2C passed the UM10204
+timing limits at 100 kHz, 400 kHz and 1 MHz as sampled (open-drain rise through the FPGA's weak pull-up: not a bus measurement). Fixed during bring-up
+(test faults, not chip faults): the SWD check compared the line level during turnaround clocks (nobody samples it; the just-released line rises through the
+pull-up) and did not require the host to release the line (now it does); the SWD target counted the pulled-up clock line as the first clock.
+
+**Slow and long transmissions** (`host/hw_slow.py`, second image `quartus/chip_pico_slow`: SignalTap samples at 1 MHz, 16 ms): `RESULT hw_slow: PASS   (16 of 16 as expected)`. UART 9600 and
+19200, Modbus 19200, and UART, SPI, I2C messages longer than the 4-word FIFO fed while the engine sends (about 3.5 ms per extra word with one reply
+collected per word, so 6 words), 128-bit JTAG scan, and a wrong case (9600 judged as 19200) rejected on both engines. 1 us resolution: data checked, not clock-exact timing; SPI frame gaps are below 1 us.
+
+**SignalTap spot checks of chip features** (`host/hw_spot.py`): `RESULT hw_spot: PASS   (10 of 10 as expected)`. HOLD releases driven pads 2 clocks after the HOLD input rises; uo_out[1] (IRQ)
+rises 2 clocks after the instruction before HALT; a pad mirrored to uo_out[5] is equal in every sample; open drain drives only zeros; a released pad rises
+through the weak pull-up in 4 clocks (100 ns, FPGA property); **the on-chip logic analyser and SignalTap saw the same changes at identical clock distances**
+(both engines); the error flag and error count were read from the SPI wires.
+
+Gaps listed under Stage 1 closed by these runs: 9600 baud, messages longer than the FIFO, engine 1. Still open: SPI MISO data on SignalTap (PC-checked in 1.5), electrical levels.
+
+First build attempt tied the sample clock to ground without an error ("; missing " in the map report): `clk40` and `uio_oe` now carry `(* keep *)`.
+
 Management link limits to respect on hardware: SCLK phases of at least 8 system clocks, so at 40 MHz the SPI clock must stay at or below **2.5 MHz** (the Pico bridge uses 1 MHz: fine). One 7-byte frame (v1) or 12-byte frame (v2, CRC-16) per access.
+
+### 1.5 Every chip feature on the board (PC-checked, `host/hw_features.py`)
+
+`264 checks passed, 0 failed` (final full run, all 14 sections in one pass): protected link and exactly-once on the shared memory; STATUS bits, every error-flag source,
+error counters; engine control, windows, faults; FIFOs; CRC unit against the published catalogue; 300 random programs on both engines against
+`isa_model.py`, plus WAITR, all branch conditions both ways; timestamp; pin manager, open drain, remap, uo_out, input selection; MISC and all interrupts;
+HOLD, INPUTS, debug views; reset; logic analyser; line coder (one engine to the other); receivers and slaves with the partner inside the FPGA (UART,
+SPI 4 modes both roles, I2C slave, Modbus, CAN). The FPGA wrapper has test controls over JTAG (ISSP, `host/hw_link.py`): chip reset, ui_in[7:3],
+pad stimulus, isolate mode, virtual wires; the Pico bridge sends partial-byte frames (`X <bits> <hex>`).
+
+Existing simulation suites on the board (`host/hw_run_suite.py`): `shmem_chip_test` PASS; `mgmt_v2_test` 228/236, the same 8 failures as in simulation of
+the shared-memory chip (the suite loads programs the old per-engine way; behaviours covered by section 1 of `hw_features.py`); `la_chip_test` stops at
+checks that need inputs changed an exact number of clocks apart (JTAG stimulus takes milliseconds); covered by `hw_features.py` section 12 and the spot check.
+
+**Not tested:** USB low speed as a device (no host on this bench; only the line coder was tested), PS/2 and 1-Wire transmit (Stage 3), 10BASE-T (Stage 4),
+CAN transmit timing on SignalTap (Stage 3; CAN data was PC-checked with a partner), TRIG_IN as an analyser trigger. Note: in the RTL the MISC trigger
+enable is connected to nothing (`tt_um_protocol_emulator.v`, in `_unused`); ui_in[4] reaches the analyser as channel 9. One JTAG control session stopped
+answering once during a long run (cause unknown); `hw_link.py` now restarts it and counts restarts (0 in the final run).
 
 ## 2. Stages
 
@@ -73,6 +216,8 @@ Instruments: a logic analyser with at least 100 MS/s and 8 channels (the 40 MHz 
 - The logic analyser is read out over the management link only.
 
 ## 6. Proposed order and dates *(proposal)*
+
+Status 2026-11-28: **H0 done** (the planned loop-back through a jumper was replaced by the echo designs of section 1.2). **H1 done** the same day except for the open points of section 1.3 (the LED blink on an external pad has not been looked at; the pad is verified through the INPUTS register and the logic analyser). Next: H2. H1 was proposed for 2026-11-20.
 
 | By | Work |
 |---|---|

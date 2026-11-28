@@ -1,0 +1,16 @@
+  7 bytes, random              frames  5000  bytes  35000  bad 0     826 frames/s  round trip median 1.12 ms, 99% 2.16 ms, max 7.76 ms  PASS
+  12 bytes, random             frames  5000  bytes  60000  bad 0     664 frames/s  round trip median 1.39 ms, 99% 2.78 ms, max 7.23 ms  PASS
+  1..32 bytes, random          frames  5000  bytes  82120  bad 0     585 frames/s  round trip median 1.67 ms, 99% 3.13 ms, max 8.05 ms  PASS
+  ChipHost v2 frames           frames  1000  bytes  12000  bad 0     647 frames/s  round trip median 1.45 ms, 99% 2.47 ms, max 6.75 ms  PASS
+  fixed patterns               frames    32  bytes    616  bad 0     492 frames/s  round trip median 2.06 ms, 99% 3.34 ms, max 3.36 ms  PASS
+  3 s without traffic, then one frame ...
+  after a pause                frames    10  bytes    120  bad 0     513 frames/s  round trip median 1.91 ms, 99% 2.11 ms, max 2.20 ms  PASS
+  closing and reopening the COM port ...
+  after reopening              frames   100  bytes   1200  bad 0     659 frames/s  round trip median 1.48 ms, 99% 1.88 ms, max 1.98 ms  PASS
+TOTAL checked frames 16142, bytes each way 191056, wrong replies 0
+Probing the bridge (what happens with unexpected input):
+    after lines that do not start with 'F '              bridge works
+    bridge output after 'F zz': b'x digit\r\nMicroPython v1.29.0 on 2026-08-24; Raspberry Pi Pico 2 W with RP2350\r\nType "help()" for more information.\r\n>>> '
+    after a line with bad hex                            bridge FAILED: Pico bridge did not answer: ['Traceback', '(most', 'recent', 'call', 'last):']
+    after recovery (Ctrl-C, Ctrl-D soft reboot)          bridge works
+RESULT: PASS

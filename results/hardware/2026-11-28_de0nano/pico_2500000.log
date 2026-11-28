@@ -1,0 +1,10 @@
+SCK 2500000 Hz requested: SPI(0, baudrate=2400000, polarity=0, phase=0, bits=8, sck=18, mosi=19, miso=16)
+  7 bytes      frames 30000  bytes 210000  bad frames 0  bad bytes 0  13117 frames/s  shortest gap 25 us  PASS
+  12 bytes     frames 30000  bytes 360000  bad frames 0  bad bytes 0  10420 frames/s  shortest gap 25 us  PASS
+  1..32 bytes  frames 30000  bytes 499659  bad frames 0  bad bytes 0   8640 frames/s  shortest gap 25 us  PASS
+Example at 2500000 Hz:
+  sent      A0 A1 A2 A3 A4 A5 A6 A7 A8 A9 AA AB
+  then sent 50 51 52 53 54 55 56
+  received  A0 A1 A2 A3 A4 A5 A6  (first 7 bytes of the 12-byte frame)
+TOTAL bytes each way 1069659   bad frames 0
+RESULT: PASS

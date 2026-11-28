@@ -1,0 +1,18 @@
+  FAIL TS counts 1623851 1718732
+  FAIL 4 words (start state + 3 post words), trigger word is index 1 {'state': 'done', 'full': 0, 'wrapped': 0, 'wp': 13, 'trig_wp': 10, 'trig_cnt': 30187}
+  FAIL values 0, 8, 9, B ['0x0', '0x8', '0x9']
+Traceback (most recent call last):
+  File "c:\Data\protocol_emulator\host\hw_run_suite.py", line 45, in <module>
+    main()
+  File "c:\Data\protocol_emulator\host\hw_run_suite.py", line 35, in main
+    runpy.run_path(os.path.join(HERE, suite + ".py"), run_name="__main__")
+  File "<frozen runpy>", line 287, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "c:\Data\protocol_emulator\host\la_chip_test.py", line 176, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "c:\Data\protocol_emulator\host\la_chip_test.py", line 117, in main
+    d1, d2 = changes[2][0] - changes[1][0], changes[3][0] - changes[2][0]
+                                            ~~~~~~~^^^
+IndexError: list index out of range

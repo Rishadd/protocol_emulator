@@ -1,0 +1,33 @@
+1 shared-memory link behaviour, exactly once
+    17 checks passed, 0 failed   (0 s)
+2 STATUS bits, error flag, error counters
+    45 checks passed, 0 failed   (3 s)
+3 engine control, windows, faults
+    25 checks passed, 0 failed   (1 s)
+4 FIFOs
+    12 checks passed, 0 failed   (1 s)
+5 CRC unit: published catalogue
+    16 checks passed, 0 failed   (8 s)
+6 instruction set: random programs against the model
+    coverage keys executed by the model: 79
+    ('alu', 0):21, ('alu', 1):59, ('alu', 10):113, ('alu', 11):26, ('alu', 12):22, ('alu', 2):95, ('alu', 3):23, ('alu', 4):26, ('alu', 5):61, ('alu', 6):23, ('alu', 7):29, ('alu', 8):135, ('alu', 9):25, ('crc', 0):59, ('crc', 1):51, ('crc', 2):48, ('crc', 3):54, ('crc', 4):60, ('crc', 5):55, ('crc', 6):56, ('jcc', 0, 0):26, ('jcc', 0, 1):10, ('jcc', 1, 0):10, ('jcc', 1, 1):17, ('jcc', 2, 0):36, ('jcc', 2, 1):4, ('jcc', 3, 0):11, ('jcc', 3, 1):19, ('jcc', 4, 0):18, ('jcc', 4, 1):6, ('jcc', 5, 0):5, ('jcc', 5, 1):17, ('jcc', 6, 0):34, ('jcc', 7, 0):3, ('jcc', 7, 1):29, ('op', 'ALU'):658, ('op', 'CFG'):116, ('op', 'CRC'):383, ('op', 'DIRI'):63, ('op', 'DIRO'):63, ('op', 'DJNZ'):175, ('op', 'HALT'):229, ('op', 'IN1'):149, ('op', 'JCC'):245, ('op', 'JMP'):128, ('op', 'JPH'):71, ('op', 'JPL'):90, ('op', 'JPO'):114, ('op', 'LDI'):178, ('op', 'NOP'):77, ('op', 'OUT1'):144, ('op', 'PULL'):91, ('op', 'PUSH'):109, ('op', 'PUSHI'):96, ('op', 'REGION'):300, ('op', 'RGET'):1076, ('op', 'RPUT'):2962, ('op', 'SETH'):96, ('op', 'SETL'):117, ('op', 'SETLO'):98, ('op', 'WAIT'):109, ('op', 'WAITH'):38, ('op', 'WAITL'):32, ('rget', 0):237, ('rget', 1):236, ('rget', 2):235, ('rget', 3):8, ('rget', 4):331, ('rget', 5):29, ('rget_crc_wait',):8, ('rput', 0):43, ('rput', 1):44, ('rput', 2):47, ('rput', 3):2786, ('rput', 4):42, ('trap', 'ALU'):19, ('trap', 'CRC'):4, ('trap', 'RPUT'):20, ('trap', 31):28
+    1 checks passed, 0 failed   (139 s)
+7 timestamp counter
+    7 checks passed, 0 failed   (6 s)
+8 pin manager, input selection
+    30 checks passed, 0 failed   (30 s)
+9 MISC and interrupts
+    25 checks passed, 0 failed   (1 s)
+10 HOLD, inputs, debug views
+    20 checks passed, 0 failed   (1 s)
+11 reset
+    7 checks passed, 0 failed   (0 s)
+12 logic analyser
+    25 checks passed, 0 failed   (6 s)
+13 line coder
+    4 checks passed, 0 failed   (2 s)
+14 receivers and slaves (partner inside the FPGA)
+    30 checks passed, 0 failed   (28 s)
+JTAG control session restarts: 0
+TOTAL 264 passed, 0 failed
+RESULT hw_features: PASS

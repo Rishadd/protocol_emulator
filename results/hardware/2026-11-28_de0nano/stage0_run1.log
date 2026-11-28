@@ -1,0 +1,14 @@
+A. released pins
+  OK   no pin is driven   uio_oe values [0]
+  OK   all pins high (weak pull-ups)   pad values ['0xff']
+B. eight pins, exact timing
+  OK   16385 samples: widths [12, 22, 32, 42, 52, 62, 72, 82] clocks, loop 586 clocks   28 loops on pin 0
+C. the same check on a wrong waveform (pin 5 one clock too long)
+  OK   rejected, and pin 5 is named   pin 5: pulse width [63] clocks, expected 62; loop period [587] clocks, expected 586
+E. repeatability
+  OK   10 captures, trigger on pin 3: all exact, no JTAG integrity error
+D. a chip reply decoded from the SPI wires
+  OK   6 complete frames on the wires, CRC right in both directions
+  OK   each is byte for byte what the PC sent and received   6 of 6
+  OK   the ID 'PEM1' is read from the MISO wire   MISO 80 00 00 00 00 00 31 4d 45 50 a8 60
+RESULT hw_stage0: PASS

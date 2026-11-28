@@ -1,5 +1,19 @@
 # To-do (working list, started 2026-10-20; reviewed 2026-10-31)
 
+**Hardware, 2026-11-28:** the bench (DE0-Nano + Pico 2 W) works: wiring, one-byte and multi-byte SPI, and the PC to Pico bridge path are verified on hardware (H0 done; [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) 1.1 and 1.2). **H1 done too:** the whole chip (SHARED_IMEM + LA, 40 MHz) runs on the DE0-Nano (`quartus/chip_pico`).
+
+- [ ] Find the cause of the occasional damaged frames seen in the first chip runs (HARDWARE_TEST_PLAN.md 1.3)
+- [ ] Decide: `ChipHost.check_err()` should not call a recovered, damaged frame a rejected access
+- [x] SignalTap Stage 0 (2026-11-28): `host/hw_stage0.py`, `host/stap.py`; live dashboard `host/link_monitor.py`
+- [x] SignalTap transmit tests, stage 1: UART, Modbus, WS2812, SPI master (2026-11-28, `host/hw_stage1.py`)
+- [ ] Decide: Modbus silence above 19200 baud (firmware keeps 4 characters; the specification recommends 1.75 ms)
+- [x] Stage 2 (JTAG, SWD, I2C, SMBus on both engines), Stage 1 on both engines, two at once, slow/long, SignalTap spot checks (2026-11-28)
+- [x] Every chip feature on the board, PC-checked (`host/hw_features.py`, 2026-11-28)
+- [ ] SignalTap transmit tests, stages 3 and 4 (1-Wire, PS/2, CAN, 10BASE-T)
+- [ ] USB device on the board (needs a USB host: parts or host firmware); TRIG_IN as analyser trigger
+- [ ] Look at MISC trig_en: connected to nothing in the RTL
+- [ ] later: on-FPGA transmit + receive loopback; peers (check pad positions first)
+
 **Decision 2026-11-12: the chip to submit is the 8x4 version with the logic analyser at 40 MHz (`submit/8x4-la-40mhz`).** Done 2026-11-12: **user manual rewritten** (docs/USER_GUIDE.md and .html: textbook style, setup and workflow chapter, recipes for every protocol, verified code samples), regression at 40 MHz (harness `PROTO_FCLK`), RTL lint cleanup (0 warnings, same netlist), 10BASE-T transmit (E1 to E4), hardware test plan, formal proofs re-run and extended (9 proofs, 63/63 planted bugs), automatic RTL mutation tool `host/rtl_mutate.py`. Open: mutation campaign results, hardware bring-up (H0 to H4 in [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md)), Ethernet receive / Manchester mode (RTL), more formal proofs (delay counter, loop counter, PC, line coder, logic-analyser unit).
 
 **Decision 2026-11-11: the 8x4 template has been approved and is the die size we continue with. The 6x4 variant is not pursued** (branch `submit/6x4-nola-40mhz` stays on GitHub only as a record: with the fenced 6s6a placement it passed the local flow and precheck at about 24.8 ns, but it is not the chosen chip).

@@ -155,7 +155,7 @@ def build():
     a.ALU("CMP", 6, imm=PID_DATA0); a.JCC("Z", "dp2")
     a.ALU("CMP", 6, imm=PID_DATA1); a.JCC("NZ", "main")                  # not a data packet
     a.label("dp2")
-    crc16_cfg(a); a.CRC("RST", 0)
+    a.CRC("RST", 0)                                                       # (the CRC unit is CRC-16/USB again since the token check)
     a.LDI(1, 0); a.LDI(2, 0); a.LDI(3, 0); a.LDI(4, 0)
     a.label("db")
     getb(a, "dbw", "dend")                                                # r0 = next byte, EOP -> dend

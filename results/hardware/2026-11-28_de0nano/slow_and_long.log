@@ -1,0 +1,33 @@
+  OK    engine 0: UART 9600 baud, 4 bytes                              4 bytes 55 00 ff a7 over 3.13 ms at 9599 baud   [sl_u9600_e0_1_1.csv]
+PROGRESS 1/16, about 0.7 min left
+  OK    engine 1: UART 9600 baud, 4 bytes                              4 bytes 55 00 ff a7 over 3.13 ms at 9599 baud   [sl_u9600_e1_2_1.csv]
+PROGRESS 2/16, about 0.6 min left
+  OK    engine 0: UART 19200 baud, 4 bytes                             4 bytes 55 00 ff a7 over 1.56 ms at 19203 baud   [sl_u19200_e0_3_1.csv]
+PROGRESS 3/16, about 0.6 min left
+  OK    engine 1: UART 19200 baud, 4 bytes                             4 bytes 55 00 ff a7 over 1.56 ms at 19203 baud   [sl_u19200_e1_4_1.csv]
+PROGRESS 4/16, about 0.5 min left
+  OK    engine 0: UART 115200, 6 bytes fed while sending               6 bytes 48 65 6c 6c 6f 21 over 5.99 ms at 115274 baud   [sl_ulong_e0_5_1.csv]
+PROGRESS 5/16, about 0.5 min left
+  OK    engine 1: UART 115200, 6 bytes fed while sending               6 bytes 48 65 6c 6c 6f 21 over 6.60 ms at 115274 baud   [sl_ulong_e1_6_1.csv]
+PROGRESS 6/16, about 0.4 min left
+  OK    engine 0: SPI mode 0, 6 frames fed while sending (slow clock)  6 bytes 10 32 54 76 98 BA over 9.56 ms   [sl_spi_e0_7_1.csv]
+PROGRESS 7/16, about 0.4 min left
+  OK    engine 1: SPI mode 0, 6 frames fed while sending (slow clock)  6 bytes 10 32 54 76 98 BA over 5.82 ms   [sl_spi_e1_8_1.csv]
+PROGRESS 8/16, about 0.3 min left
+  OK    engine 0: I2C 100 kHz, 6-byte write fed while sending          6 bytes A0 00 11 22 33 44; longest SCL low (waiting for the PC) 3237 us   [sl_i2c_e0_9_1.csv]
+PROGRESS 9/16, about 0.3 min left
+  OK    engine 1: I2C 100 kHz, 6-byte write fed while sending          6 bytes A0 00 11 22 33 44; longest SCL low (waiting for the PC) 3336 us   [sl_i2c_e1_10_1.csv]
+PROGRESS 10/16, about 0.3 min left
+  OK    engine 0: JTAG 128-bit scan over 4 data words                  132 TCK edges with the right TMS/TDI; TCK high 2..3 clocks, shortest period 5000 ns   [sl_jtag_e0_11_1.csv]
+PROGRESS 11/16, about 0.2 min left
+  OK    engine 1: JTAG 128-bit scan over 4 data words                  132 TCK edges with the right TMS/TDI; TCK high 2..3 clocks, shortest period 5000 ns   [sl_jtag_e1_12_1.csv]
+PROGRESS 12/16, about 0.2 min left
+  OK    engine 0: Modbus RTU 19200 baud, 3 bytes + CRC                 5 bytes 11 03 6b 60 da over 2.08 ms at 19203 baud   [sl_mb_e0_13_1.csv]
+PROGRESS 13/16, about 0.1 min left
+  OK    engine 1: Modbus RTU 19200 baud, 3 bytes + CRC                 5 bytes 11 03 6b 60 da over 2.08 ms at 19203 baud   [sl_mb_e1_14_1.csv]
+PROGRESS 14/16, about 0.1 min left
+  OK    engine 0: WRONG: UART 9600 sent, judged as 19200               rejected: decoded 98, expected 55 a7
+PROGRESS 15/16, about 0.0 min left
+  OK    engine 1: WRONG: UART 9600 sent, judged as 19200               rejected: decoded 98, expected 55 a7
+PROGRESS 16/16, about 0.0 min left
+RESULT hw_slow: PASS   (16 of 16 as expected)

@@ -1,0 +1,2 @@
+engines idle    : 28000 frames in 42 s, wrong values 0, replies with bad CRC 0, chip counted crc/len/seq 0/0/0, err flag at end False
+engines running : 28000 frames in 44 s, wrong values 0, replies with bad CRC 0, chip counted crc/len/seq 0/0/0, err flag at end False

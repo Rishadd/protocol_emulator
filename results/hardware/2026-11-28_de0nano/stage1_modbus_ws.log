@@ -1,0 +1,10 @@
+MODBUS
+  OK    115200 baud, payload 11 03                     frames 11 03 4d e1; longest pause inside a frame 0.35 us   [mb_a_1_1.csv]
+  OK    230400 baud, payload 01 03 6B                  frames 01 03 6b 61 1f; longest pause inside a frame 0.35 us   [mb_b_2_1.csv]
+  OK    460800 baud, two frames back to back           frames 0a 3f 47 | f5 7f 07; longest pause inside a frame 0.35 us; silence between frames 4.42 characters = 96.2 us (spec recommends 1750 us above 19200 baud)   [mb_c_3_1.csv]
+  OK    WRONG: CRC bytes swapped                       rejected: frames on the wire ['01 03 6b 1f 61'], expected ['01 03 6b 61 1f']   [mb_x_4_1.csv]
+WS2812
+  OK    four LEDs                                      pixels FF0000 00FF00 0000FF A55A3C; high [16, 32] / low [18, 34] clocks   [ws_a_5_1.csv]
+  OK    two LEDs, latch, one LED                       pixels 123456 800001 | 7FFFFE; high [16, 32] / low [18, 34] clocks; latch 60.8 us   [ws_b_6_1.csv]
+  OK    WRONG: the high time of a 0 too long           rejected: low pulse of 850 ns after a '1' is outside [300, 750]   [ws_x_7_1.csv]
+RESULT hw_stage1: PASS   (7 of 7 cases as expected)

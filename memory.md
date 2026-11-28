@@ -255,6 +255,21 @@ Plain-language: Step 4 is everything *around* the new shared memory so that it c
 
 ---------------------------------------------------------------------------------------------------
 
+## C14. 2026-11-28: first hardware bring-up with the Raspberry Pi Pico (Windows machine, Quartus 20.1)
+
+- Bench: DE0-Nano (USB-Blaster) and Pico 2 W; four wires plus ground on GPIO-1 (JP2). The ground wire was first on pin 32 (a signal pin) and was moved to pin 30 before the tests.
+- Step by step, each with its own small FPGA design: (1) `quartus/io_loop`, four square waves in both directions. The first Pico measurement counted edges over a fixed window and failed because KEY1 did not cover the whole window; measuring the period fixed it. (2) `quartus/spi_link`, one byte per frame, KEY1 selects echo or a fixed byte. (3) `quartus/spi_multi`, 1 to 32 byte frames, reply = previous frame. (4) PC to Pico bridge to FPGA with `host/hw_test_bridge.py`. All passed; numbers in `results/hardware/2026-11-28_de0nano/`.
+- SignalTap: no `.stp` template exists in the install; the first one was made in the GUI, later ones are written by `make_stp.py`, enabled with `quartus_stp <project> --enable --signaltap --stp_file=...` and captured from the command line (`capture.tcl`). A probed net that synthesis removed is tied to GND without an error: look for "; missing " in the map report.
+- During the bridge test the command-line captures reported JTAG data integrity errors (12852) although all 16 captured frames matched the PC's record; the SignalTap GUI was open at the same time (likely cause, not confirmed).
+- The bridge stops with a traceback on an `F` line that is not hex (found by the probe test).
+- Same day, **the whole chip ran on the DE0-Nano** (`quartus/chip_pico`, 40 MHz, SHARED_IMEM + LA): `fpga_bringup.py` and the new `hw_test_chip.py` pass. It needed a rewritten `sram2p_fpga.v` (Quartus had built the instruction memory from registers, 226 % of the device). Open: a few damaged frames in the first runs (cause unknown, not seen again in ~136,000 frames), `check_err()` treats a recovered frame as a rejected access. Also new: `host/link_monitor.py`, and the bridge no longer stops on a bad line. Full regression not run after these changes.
+- Later: rules for protocol tests (SignalTap is the judge; the PC may check large tests; transmit first, on-FPGA loopback later), **Stage 0 passed** (`host/hw_stage0.py`, `host/stap.py`), and a live dashboard (`host/link_monitor.py` + `chip_state.py` + `dashboard.html`). HARDWARE_TEST_PLAN.md 1.4.
+- **Stage 1 passed** (`host/hw_stage1.py`: UART, Modbus, WS2812, SPI master, 19/19 judged by SignalTap). Finding: `modbus_tx` keeps 4 character times of silence at all baud rates; above 19200 baud the specification recommends 1.75 ms. Dashboard switched to a light theme.
+- **Stage 2 and the whole feature list passed on the board** (same day): `hw_features.py` 264 checks passed, 0 failed; `hw_stage2.py`: PASS   (136 of 136 checks as expected; 96 judged on SignalTap, 40 PC-checked); slow/long and SignalTap spot checks pass; the chip's logic analyser matched SignalTap clock for clock. New FPGA test controls over JTAG (reset, inputs, pad stimulus, virtual wires between engines' pads), a 1 MHz capture image, partial-byte frames in the bridge. Open: USB device not testable here, PS/2, 1-Wire, 10BASE-T (stages 3, 4); MISC trig_en unused in the RTL; Modbus silence above 19200 baud.
+- Correction: the assistant first reported that no DE0-Nano wrapper for the whole chip existed. It does: `src/fpga/de0_nano_chip_top.v` with `quartus/pe_chip` (2026-10-20; 50 MHz, no analyser, GPIO_2 header).
+
+---------------------------------------------------------------------------------------------------
+
 # PART D. Every decision the user made, and what happened to it (proceed / revert / keep)
 | Date | Decision or instruction by the user | What was done | Outcome |
 |---|---|---|---|

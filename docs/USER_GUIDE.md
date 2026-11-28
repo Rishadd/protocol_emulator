@@ -1952,7 +1952,7 @@ Each block is eight instructions, and a frame of 72 bytes on the wire (preamble,
 
 - Every protocol is a firmware generator plus a host data format; the chip's hardware is the same for all.
 - Open-drain protocols (I2C, SMBus, 1-Wire, PS/2, CAN) need `claim_pad(..., od=True)` and external pull-ups.
-- Event words carry bit 26 (`0x04000000`); data words never do.
+- Event words carry bit 26 (`0x04000000`). Most data words are small numbers and never have that bit, but the UART receiver returns each byte in bits `[31:24]`, so a byte with bit 2 set looks like an event by bit 26 alone: tell them apart by the low 24 bits (zero for a received byte, non-zero for the event `0x04000001`).
 - The per-protocol timing follows from the clock: the generators take it from `PROTO_FCLK`.
 
 ---

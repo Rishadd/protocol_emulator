@@ -1,0 +1,18 @@
+1. ID and scratch register
+  OK   ID read 20 times   0 wrong
+  OK   10 random values through the scratch register   0 wrong
+2. instruction memory, both engines held
+  OK   48 words, random words: written and read back
+  OK   48 words, their complements: written and read back
+3. memory access while the other engine runs
+  OK   engine 0 runs at word 0: 16 words through the other port
+  OK   engine 1 runs at word 300: 16 words through the other port
+4. both engines run programs
+  OK   2 rounds, random counts and load addresses   0 wrong rounds
+6. pad uio[0] toggled by engine 0, read back through INPUTS
+  OK   both levels seen on the pad   [0, 1]
+7. logic analyser on that pad
+  OK   half period 100: 19 levels, high must be 102 clocks, low 103   measured high [102], low [103]
+  OK   no management error flag at the end   STATUS(0x80 alive=1 err=0 run=(0, 0) tx_full=(0, 0) rx_avail=(0, 0))
+1099 SPI frames in 72.3 s
+RESULT hw_test_chip: PASS

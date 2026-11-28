@@ -1,0 +1,191 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Protocol Emulator: live chip view</title>
+<style>
+:root{color-scheme:light;--bg:#f5f6f8;--card:#ffffff;--card2:#f0f2f5;--fg:#1f2328;--dim:#59636e;--ok:#1a7f37;--bad:#cf222e;--warn:#9a6700;--e0:#0969da;--e1:#8250df;--line:#d0d7de}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 "Segoe UI",system-ui,sans-serif;padding:10px 14px}
+h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 6px}
+.mono{font-family:Consolas,monospace}.dim{color:var(--dim)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 12px;min-width:90px}
+.tile b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.tile span{color:var(--dim);font-size:11px}
+.tile.bad b{color:var(--bad)}
+.badge{display:inline-block;padding:2px 10px;border-radius:10px;border:1px solid var(--line);font-weight:600;font-size:12px}
+.RUNNING{background:var(--ok);color:#ffffff}.HELD{background:var(--card2);color:var(--dim)}.HALTED{background:var(--warn);color:#ffffff}.FAULT{background:var(--bad);color:#fff}.unknown{color:var(--dim)}
+.flag{display:inline-block;padding:1px 8px;border-radius:8px;border:1px solid var(--line);color:var(--dim);font-size:11px;margin-right:5px}
+.flag.on{background:#dafbe1;border-color:var(--ok);color:var(--fg)}.flag.err{background:#ffebe9;border-color:var(--bad);color:var(--bad)}
+button,label.sw{background:var(--card2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}
+#banner{margin:8px 0;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card2)}
+#banner.bad{border-color:var(--bad)}#banner.ok{border-color:var(--ok)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.pads{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+.pad{background:var(--card2);border:1px solid var(--line);border-radius:6px;padding:6px;text-align:center}
+.pad .lvl{font:700 22px Consolas,monospace}.pad.o1{border-color:var(--e0)}.pad.o2{border-color:var(--e1)}
+.pad svg{width:100%;height:22px}
+table{width:100%;border-collapse:collapse;font:12px Consolas,monospace}
+td,th{padding:1px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:500}
+.list tr.pc{background:#ddf4ff}.list tr.pc td:first-child::before{content:"▶ ";color:var(--ok)}
+.scroll{max-height:300px;overflow:auto}
+#memmap{display:grid;grid-template-columns:repeat(64,1fr);gap:1px}
+#memmap i{height:9px;background:#e4e8ec;border-radius:1px}
+#memmap i.k{background:#9aa4af}#memmap i.i0,#memmap i.i0.k{background:#b6e3ff}#memmap i.i1,#memmap i.i1.k{background:#dcc6ff}#memmap i.w0{background:#b6e3ff}#memmap i.w0.k{background:var(--e0)}#memmap i.w1{background:#e6d5ff}#memmap i.w1.k{background:var(--e1)}
+#memmap i.pc{background:#1a7f37!important;outline:2px solid #0f5323}
+.ev.bad{color:var(--bad)}.ev.good{color:var(--ok)}
+#wave{width:100%;height:150px;background:var(--card2);border-radius:6px}
+#rows tr{cursor:pointer}#rows tr.bad td{color:var(--bad)}#rows tr.sel{background:#ddf4ff}
+.stale{opacity:.55}
+</style></head><body>
+<div class="row">
+ <div class="tile"><span>chip</span><b id="chipname">?</b></div>
+ <div class="tile"><span>link</span><b id="link">waiting</b></div>
+ <div class="tile"><span>test frames / s</span><b id="rate">0</b></div>
+ <div class="tile" style="min-width:170px"><span>traffic, last 60 s</span><svg id="spark" width="150" height="24"></svg></div>
+ <div class="tile"><span>test frames</span><b id="total">0</b></div>
+ <div class="tile" id="t_bad"><span>bad-CRC replies</span><b id="bad">0</b></div>
+ <div class="tile" id="t_ref"><span>refused</span><b id="refused">0</b></div>
+ <div class="tile" id="t_sil"><span>bridge silent</span><b id="silent">0</b></div>
+ <div class="tile" id="t_cnt"><span>chip's damaged-frame count</span><b id="errcnt">?</b></div>
+</div>
+<div id="banner">connecting to the viewer...</div>
+<div class="row" style="align-items:center">
+ <label class="sw"><input type="checkbox" id="probe"> look at the chip while no test is running (read-only)</label>
+ <button id="forget">Forget what was seen</button><button id="pause">Pause screen</button><span id="flags"></span>
+</div>
+
+<div class="grid2">
+ <div class="card" id="eng0"></div>
+ <div class="card" id="eng1"></div>
+</div>
+
+<div class="card" style="margin-top:10px">
+ <h2>Protocol pins uio[0..7] <span class="dim" id="padage"></span></h2>
+ <div class="pads" id="pads"></div>
+ <div class="dim" style="margin-top:4px">Levels are single readings taken now and then, shown as a short history. They are not a waveform: fast edges are missed. Use SignalTap to see signals.</div>
+</div>
+
+<div class="card" style="margin-top:10px">
+ <h2>Shared program memory, 512 words <span class="dim">(grey = seen on the link, pale grey = not seen; blue = engine 0, purple = engine 1: strong colour while running, light colour for the program last set up on a stopped engine; dark green = program counter)</span></h2>
+ <div id="memmap"></div>
+</div>
+
+<div class="grid2">
+ <div class="card"><h2>What happened</h2><div class="scroll"><table><tbody id="events"></tbody></table></div></div>
+ <div class="card"><h2>Chip registers</h2><table><tbody id="regs"></tbody></table></div>
+</div>
+
+<div class="card" style="margin-top:10px">
+ <h2>SPI frames between the PC and the chip</h2>
+ <div class="row" style="margin-bottom:6px"><label><input type="checkbox" id="hidenop" checked> hide NOP frames</label><label><input type="checkbox" id="onlybad"> problems only</label><label><input type="checkbox" id="follow" checked> waveform follows newest</label></div>
+ <div id="wtitle" class="dim">Waveform drawn from the bytes (SPI mode 0, MSB first). It is not a measurement of the wires.</div>
+ <svg id="wave" viewBox="0 0 1200 150" preserveAspectRatio="none"></svg>
+ <div class="scroll"><table><thead><tr><th>frame</th><th>time</th><th>PC sent (MOSI)</th><th>meaning</th><th>chip answered (MISO)</th><th>meaning</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div>
+
+<script>
+"use strict";
+let since=0,buf=[],probs=[],paused=false,sel=null,probeTouched=0;
+const $=id=>document.getElementById(id);
+const NS="http://www.w3.org/2000/svg";
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){if(k==="class")e.className=attrs[k];else e.setAttribute(k,attrs[k])}for(const c of kids)if(c!==null&&c!==undefined)e.append(c);return e}
+function sv(tag,attrs,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!==undefined)e.textContent=text;return e}
+const hexs=s=>(s.match(/../g)||[]).join(" ");
+const hx=(v,n=8)=>v===null||v===undefined?"?":"0x"+(v>>>0).toString(16).toUpperCase().padStart(n,"0");
+const clock=t=>{if(!t)return"";const d=new Date(t*1000);return d.toLocaleTimeString([], {hour12:false})+"."+String(d.getMilliseconds()).padStart(3,"0")};
+function age(seen,now){if(!seen)return"never seen";const s=Math.max(0,now-seen[0]);return (s<1.5?"now":s<90?Math.round(s)+" s ago":Math.round(s/60)+" min ago")+(seen[1]==="probe"?" (viewer's look)":" (test traffic)")}
+
+function engine(i,g,now){
+ const box=$("eng"+i);box.replaceChildren();
+ box.className="card"+(g.seen&&now-g.seen[0]>5?" stale":"");
+ box.style.borderTop="3px solid var(--e"+i+")";
+ box.append(h("div",{class:"row",style:"align-items:center"},h("h2",{},"Engine "+i),h("span",{class:"badge "+g.state},g.state),h("span",{class:"dim"},age(g.seen,now))));
+ box.append(h("div",{},g.doing));
+ box.append(h("div",{class:"mono",style:"margin:4px 0"},"PC "+(g.pc===null?"?":g.pc)+(g.instr?"   "+g.instr:"")+"      start "+(g.start===null?"?":g.start)+"      window "+(g.region?"["+g.region[0]+", "+g.region[1]+")":"-")));
+ box.append(h("div",{},h("span",{class:"flag"+(g.tx_full?" on":"")},"TX FIFO full"),h("span",{class:"flag"+(g.rx_data?" on":"")},"RX FIFO has data")));
+ box.append(h("div",{class:"mono"},h("span",{class:"dim"},"PC → engine ("+g.tx_count+"): "),g.tx.slice(-6).join("  ")||"-"));
+ box.append(h("div",{class:"mono"},h("span",{class:"dim"},"engine → PC ("+g.rx_count+"): "),g.rx.slice(-6).join("  ")||"-"));
+ const body=h("tbody",{});
+ for(const l of g.listing)body.append(h("tr",{class:l.pc?"pc":""},h("td",{},String(l.a)),h("td",{class:"dim"},l.hex),h("td",{},l.text)));
+ box.append(h("div",{class:"scroll",style:"max-height:230px;margin-top:6px"},h("table",{class:"list"},body)));
+}
+function pads(list){
+ const box=$("pads");box.replaceChildren();
+ list.forEach((p,i)=>{
+  const owner=p.owner===null?"owner ?":p.owner===0?"not claimed":"engine "+(p.owner-1)+(p.od?" · open-drain":"");
+  const s=sv("svg",{viewBox:"0 0 120 22",preserveAspectRatio:"none"});
+  if(p.history.length){let d="";p.history.forEach((v,k)=>{const y=v?3:19;d+=(k?" V"+y:"M0 "+y)+" H"+(k+1)*120/p.history.length});s.append(sv("path",{d:d,fill:"none",stroke:"#1a7f37","stroke-width":1.2,"vector-effect":"non-scaling-stroke"}))}
+  box.append(h("div",{class:"pad"+(p.owner?" o"+p.owner:"")},h("div",{},"uio["+i+"]"),h("div",{class:"lvl"},p.level===null?"?":String(p.level)),s,h("div",{class:"dim"},owner),h("div",{class:"dim"},p.logical!==i?"carries pin"+p.logical:"")));
+ });
+}
+function memmap(c){
+ const m=$("memmap");if(!m.children.length)for(let i=0;i<512;i++)m.append(h("i",{title:"word "+i}));
+ for(let i=0;i<512;i++){let k=c.memory[i]==="1"?"k":"";c.windows.forEach((w,e)=>{if(w&&i>=w[0]&&i<w[1])k+=(w[2]?" w":" i")+e});if(c.pcs.includes(i))k+=" pc";m.children[i].className=k}
+}
+function regs(c,now){
+ const b=$("regs");b.replaceChildren();
+ const add=(n,v,key)=>b.append(h("tr",{},h("th",{},n),h("td",{},v),h("td",{class:"dim"},key?age(c.seen[key],now):"")));
+ add("ID",c.ident===null?"?":hx(c.ident)+(c.is_chip?"  'PEM1'":"  (not the chip's ID)"),"id");
+ add("version / capability",hx(c.version)+" / "+hx(c.capability));
+ add("scratch",hx(c.scratch),"scratch");
+ add("pending interrupt sources",c.irq===null?"?":c.irq.join(", ")||"none","irq");
+ add("pin violations, engine 0 / 1 (stay set until cleared)",c.viol===null?"?":hx(c.viol[0],2)+" / "+hx(c.viol[1],2));
+ add("inputs ui_in[7:3]",c.ui===null?"?":c.ui.toString(2).padStart(5,"0")+(c.hold?"  HOLD active":""),"inputs");
+ add("MISC (hold, trigger, debug enables)",hx(c.misc),"misc");
+ add("on-chip logic analyser",c.la?c.la.state+", "+c.la.words+" words":"?","la");
+ add("damaged frames: CRC / length / sequence",c.errcnt?c.errcnt.crc+" / "+c.errcnt.length+" / "+c.errcnt.seq:"?","errcnt");
+}
+function events(list){
+ const b=$("events");b.replaceChildren();
+ for(const e of list.slice().reverse())b.append(h("tr",{class:"ev "+e.kind},h("td",{class:"dim"},clock(e.t)),h("td",{},e.text)));
+}
+function wave(f){
+ const s=$("wave");s.replaceChildren();if(!f)return;
+ const tx=f.mosi.match(/../g)||[],rx=f.miso.match(/../g)||[],n=tx.length*8,x0=52,w=(1200-x0-8)/(n+2);
+ const bits=a=>a.flatMap(x=>parseInt(x,16).toString(2).padStart(8,"0").split("").map(Number));
+ const row=(name,y,d,col)=>{s.append(sv("text",{x:4,y:y-3,fill:"#59636e","font-size":11},name),sv("path",{d:d,fill:"none",stroke:col,"stroke-width":1.2,"vector-effect":"non-scaling-stroke"}))};
+ row("CS_N",28,`M${x0},12 H${x0+w} V28 H${x0+w*(n+1)} V12 H${x0+w*(n+2)}`,"#9a6700");
+ let c=`M${x0},62 H${x0+w}`;for(let i=0;i<n;i++){const a=x0+w*(i+1);c+=` H${a+w/2} V46 H${a+w} V62`}row("SCLK",62,c,"#59636e");
+ for(const [name,y,data,col] of [["MOSI",96,bits(tx),"#0969da"],["MISO",130,bits(rx),"#1a7f37"]]){let d=`M${x0},${y} H${x0+w}`;data.forEach((b,i)=>{d+=` V${y-b*16} H${x0+w*(i+2)}`});row(name,y,d,col)}
+ tx.forEach((x,i)=>{const px=x0+w*(1+8*i)+w*4;s.append(sv("text",{x:px,y:76,fill:"#0969da","font-size":11,"text-anchor":"middle"},x),sv("text",{x:px,y:144,fill:"#1a7f37","font-size":11,"text-anchor":"middle"},rx[i]||""),sv("line",{x1:x0+w*(1+8*i),x2:x0+w*(1+8*i),y1:8,y2:132,stroke:"#d0d7de"}))});
+ $("wtitle").textContent="Frame "+f.n+": "+f.what+". Drawn from the bytes, not measured.";
+}
+function frames(){
+ const list=($("onlybad").checked?probs:buf).filter(f=>!($("hidenop").checked&&f.nop&&!f.problem)).slice(-60).reverse();
+ const b=$("rows");b.replaceChildren();
+ for(const f of list){const tr=h("tr",{class:(f.problem?"bad":"")+(sel===f.n?" sel":"")},...[String(f.n),clock(f.t),hexs(f.mosi),f.what,hexs(f.miso),f.problem?f.problem+(f.reply?" | "+f.reply:""):f.reply].map(v=>h("td",{},v)));
+  tr.onclick=()=>{sel=f.n;$("follow").checked=false;wave(f);frames()};b.append(tr)}
+ if($("follow").checked&&list.length){sel=null;wave(list[0])}
+}
+function spark(v){const s=$("spark");s.replaceChildren();const m=Math.max(10,...v);s.append(sv("polyline",{points:v.map((x,i)=>(i*150/(v.length-1))+","+(23-21*x/m)).join(" "),fill:"none",stroke:"#0969da","stroke-width":1.3}))}
+async function post(path){await fetch(path,{method:"POST",headers:{"X-PE-Monitor":"1"}})}
+async function poll(){
+ try{
+  const d=await (await fetch("/data?since="+since,{cache:"no-store"})).json();
+  if(d.stats.total<since){since=0;buf=[];probs=[]}
+  else{
+   if(d.frames.length)since=d.frames[d.frames.length-1].n;
+   if(!paused){
+    const c=d.chip,now=d.now;
+    $("chipname").textContent=c.is_chip?"PEM1 v"+(c.version===null?"?":(c.version>>8)+"."+(c.version&255)):"?";
+    $("link").textContent=d.idle===null?"no test yet":d.idle<1.5?"test running":"quiet "+Math.round(d.idle)+" s";
+    $("rate").textContent=Math.round(d.rate);$("total").textContent=d.stats.total;spark(d.history);
+    for(const [id,v,t] of [["bad",d.stats.bad_crc,"t_bad"],["refused",d.stats.refused,"t_ref"],["silent",d.stats.no_answer,"t_sil"]]){$(id).textContent=v;$(t).classList.toggle("bad",v>0)}
+    const ec=c.errcnt?c.errcnt.crc+c.errcnt.length+c.errcnt.seq:null;$("errcnt").textContent=ec===null?"?":ec;$("t_cnt").classList.toggle("bad",ec>0);
+    const bn=$("banner");bn.textContent=d.probe.message;bn.className=d.probe.level;
+    if(Date.now()-probeTouched>1000)$("probe").checked=d.probe.enabled;
+    const fl=$("flags");fl.replaceChildren();
+    if(c.status!==null){fl.append(h("span",{class:"flag "+(c.status&128?"on":"err")},"chip answering"),h("span",{class:"flag"+(c.status&64?" err":"")},"error flag"))}
+    c.engines.forEach((g,i)=>engine(i,g,now));pads(c.pads);$("padage").textContent="last read: "+age(c.seen.inputs,now);
+    memmap(c);regs(c,now);events(c.events);
+    buf=buf.concat(d.frames).slice(-600);probs=d.problems;if(d.frames.length)frames();
+   }
+  }
+ }catch(e){$("banner").textContent="The viewer program is not running (start: python host/link_monitor.py)";$("banner").className="bad"}
+ setTimeout(poll,300);
+}
+$("pause").onclick=()=>{paused=!paused;$("pause").textContent=paused?"Resume screen":"Pause screen"};
+$("probe").onchange=()=>{probeTouched=Date.now();post("/probe?on="+($("probe").checked?1:0))};
+$("forget").onclick=()=>post("/forget");
+$("hidenop").onchange=frames;$("onlybad").onchange=frames;
+poll();
+</script></body></html>

@@ -9,7 +9,7 @@ from uart_workload import F_CLK, ROOT, word
 IN_PIN = 1
 
 
-EV = 1 << 26                                    # event words carry bit 26 (data words never do)
+EV = 1 << 26                                    # event words carry bit 26; a received byte is byte << 24, so only the low 24 bits tell the two apart (0 for a byte)
 EV_FRAMING = EV | 1                             # pushed after a byte whose stop bit was low (framing error / break)
 
 

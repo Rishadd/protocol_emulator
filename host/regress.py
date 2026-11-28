@@ -60,7 +60,7 @@ B = [
 ]
 C = [
     ("org192_spi_test", [PY, "host/spi_test.py"], {"FW_ORG": "192"}),
-    ("org192_i2c_test", [PY, "host/i2c_test.py"], {"FW_ORG": "192"}),
+    ("org64_i2c_test", [PY, "host/i2c_test.py"], {"FW_ORG": "64"}),          # the I2C master (76 words) and the SMBus master (118) do not fit at word 192
     # CAN (153/190 words), JTAG (87) and 1-Wire (79) do not fit at word 192: they run from word 64 (CAN RX then ends at word 253)
     ("org64_can_test", [PY, "host/can_test.py", "run"], {"FW_ORG": "64"}),
     ("org64_jtag_test", [PY, "host/jtag_test.py", "run"], {"FW_ORG": "64"}),

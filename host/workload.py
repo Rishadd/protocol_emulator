@@ -128,7 +128,7 @@ def uart_rx_only(vvp, name, items, want, extra=None, half_ns=80, expect="pass", 
     n = len(want) + 8                                   # room for unexpected extra bytes
     log, _ = ud.run_sim(vvp, d, list(want) + [0] * 8, half_ns=half_ns, rxedges=edges,
                         extra=dict(extra or {}, RXONLY=1, RXREL=1))
-    EVB = 1 << 26                                       # event words carry bit 26 (data words never do)
+    EVB = 0xFFFFFF                                      # a received byte is byte << 24 (low 24 bits zero); an event word has bits below bit 24 (EV | 1)
     words = log["RW"] or [b << 24 for b in log["R"]]
     got = bytes(w >> 24 for w in words if not w & EVB)
     events = [w for w in words if w & EVB]

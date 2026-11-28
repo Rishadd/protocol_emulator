@@ -1,0 +1,16 @@
+  7 bytes, random              frames  1000  bytes   7000  bad 0     756 frames/s  round trip median 1.32 ms, 99% 1.59 ms, max 3.23 ms  PASS
+  12 bytes, random             frames  1000  bytes  12000  bad 0     598 frames/s  round trip median 1.67 ms, 99% 2.39 ms, max 7.13 ms  PASS
+  1..32 bytes, random          frames  1000  bytes  16606  bad 0     535 frames/s  round trip median 1.75 ms, 99% 4.10 ms, max 7.05 ms  PASS
+  ChipHost v2 frames           frames  1000  bytes  12000  bad 0     680 frames/s  round trip median 1.43 ms, 99% 2.02 ms, max 3.51 ms  PASS
+  fixed patterns               frames    32  bytes    616  bad 0     445 frames/s  round trip median 2.40 ms, 99% 3.45 ms, max 7.03 ms  PASS
+  3 s without traffic, then one frame ...
+  after a pause                frames    10  bytes    120  bad 0     502 frames/s  round trip median 1.88 ms, 99% 2.18 ms, max 3.00 ms  PASS
+  closing and reopening the COM port ...
+  after reopening              frames   100  bytes   1200  bad 0     641 frames/s  round trip median 1.46 ms, 99% 2.21 ms, max 2.96 ms  PASS
+TOTAL checked frames 4142, bytes each way 49542, wrong replies 0
+Probing the bridge (what happens with unexpected input):
+    after lines that do not start with 'F '              bridge works
+    bridge output after 'F zz': b'E non-hex digit\r\n'
+    after a line with bad hex                            bridge works
+    after recovery (Ctrl-C, Ctrl-D soft reboot)          bridge works
+RESULT: PASS

@@ -1,0 +1,3 @@
+QUARTUS_VERSION = "20.1"
+# chip_pico with SignalTap sampling at 1 MHz (16 ms), for slow and long transmissions
+PROJECT_REVISION = "chip_pico_slow"

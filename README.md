@@ -32,7 +32,7 @@ User guide (draft, with figures): [docs/USER_GUIDE.md](docs/USER_GUIDE.md) and t
 | `librelane/`, `librelane_plugin_project/` | flow scripts (Linux and WSL variants: run, precheck, gate-level test, pictures, analysis tools) and the custom flow steps (power-stripe bridge, module regions). |
 | `macro/`, `sim/ihp_sram/` | the SRAM macro views and the manufacturer simulation models. |
 | `synth/` | early Yosys area experiments on the real cell library. |
-| `quartus/` | DE0-Nano Quartus projects (`pe_chip` = whole chip; UART TX, RX, duplex) and bitstreams. |
+| `quartus/` | DE0-Nano Quartus projects: `chip_pico` (the whole chip at 40 MHz on the Pico bench, runs on the board), link tests `io_loop`, `spi_link`, `spi_multi`, older `pe_chip` and UART projects. |
 | `reproduce/` | the reproduction kit: numbered scripts (install tools, sources, tests, formal, flow, precheck, docs), tool versions, and the archive of every timing run `flows/sh4 ... sh10`. |
 | `docs/` | plans, decisions, results (map in `docs/README.md`). |
 | `results/` | kept evidence, one folder per phase (index in `results/README.md`). |
@@ -52,7 +52,12 @@ python3 host/alu_test.py ; python3 host/crc_test.py
 python3 host/spi_test.py                       # likewise i2c_test, i2c_slave_test, smbus_test, modbus_test, onewire_test, jtag_test, can_test, usb_test, ...
 PROTO_CHIP=1 python3 host/can_test.py run      # the same suite on the full chip, host only through the management link
 FW_ORG=192 python3 host/spi_test.py            # firmware relocated to another address (CAN, JTAG, 1-Wire do not fit at 192: use 64)
-python3 host/fpga_bringup.py --sim             # first checks on the chip, in simulation (--port /dev/ttyACM0 for the board)
+python3 host/fpga_bringup.py --sim             # first checks on the chip, in simulation (--port COM7 or /dev/ttyACM0 for the board)
+python3 host/hw_test_chip.py --sim             # deeper chip checks, same script on the board
+python3 host/link_monitor.py                   # live dashboard of the chip on the board (engines, pins, memory, frames)
+python3 host/hw_stage0.py --port COM7          # checks that SignalTap captures of the chip pins can be trusted
+python3 host/hw_features.py --port COM7        # every chip feature on the board (PC-checked)
+python3 host/hw_stage2.py --port COM7          # transmit tests judged by SignalTap (JTAG, SWD, I2C, SMBus, stage 1 on both engines)
 python3 host/la_capture.py --sim --demo --out capture.vcd   # logic analyser demo, open with GTKWave
 cd test && make                                # cocotb test, as the GitHub `test` workflow runs it
 bash formal/run_formal_linux.sh                # formal proofs

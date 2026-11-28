@@ -1,0 +1,10 @@
+SPI
+  OK    mode 0, 8 bits, A5 3C 01 FE                    MOSI A5 3C 01 FE; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_m0_1_1.csv]
+  OK    mode 1, 8 bits, A5 3C 01 FE                    MOSI A5 3C 01 FE; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_m1_2_1.csv]
+  OK    mode 2, 8 bits, A5 3C 01 FE                    MOSI A5 3C 01 FE; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_m2_3_1.csv]
+  OK    mode 3, 8 bits, A5 3C 01 FE                    MOSI A5 3C 01 FE; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_m3_4_1.csv]
+  OK    mode 0, 16 bits, least significant bit first   MOSI 1234 8001 F0A5; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_16_5_1.csv]
+  OK    mode 3, 32 bits                                MOSI DEADBEEF 00000001; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_32_6_1.csv]
+  OK    mode 0, 8 bits, fastest setting h=0            MOSI 96 69 C3 5A; SCLK 8.00 MHz (phases [2] / [3] clocks)   [spi_fast_7_1.csv]
+  OK    WRONG: program for mode 1, judged as mode 0    rejected: decoded ['0x52', '0x9e', '0x0', '0xff'] ([8, 8, 8, 8] bits), expected ['0xa5', '0x3c', '0x1', '0xfe']   [spi_x_8_1.csv]
+RESULT hw_stage1: PASS   (8 of 8 cases as expected)

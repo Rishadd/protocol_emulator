@@ -1,0 +1,24 @@
+UART
+  OK    115200 baud, 55 A5 00 FF                       decoded 55 a5 00 ff; bit = 347 clocks = 8.675 us (115274 baud)   [uart_a_1_1.csv]
+  OK    115200 baud, 41 80 01 7E                       decoded 41 80 01 7e; bit = 347 clocks = 8.675 us (115274 baud)   [uart_b_2_1.csv]
+  OK    1000000 baud, DE AD BE EF                      decoded de ad be ef; bit = 40 clocks = 1.000 us (1000000 baud)   [uart_c_3_1.csv]
+  OK    WRONG: bit time 3 % too long                   rejected: byte 0x55: edges [357, 714, 1071] clocks after the start edge are not multiples of 347   [uart_x_4_1.csv]
+MODBUS
+  OK    115200 baud, payload 11 03                     frames 11 03 4d e1; longest pause inside a frame 0.35 us   [mb_a_5_1.csv]
+  OK    230400 baud, payload 01 03 6B                  frames 01 03 6b 61 1f; longest pause inside a frame 0.35 us   [mb_b_6_1.csv]
+  OK    460800 baud, two frames back to back           frames 0a 3f 47 | f5 7f 07; longest pause inside a frame 0.35 us; silence between frames 4.42 characters = 96.2 us (spec recommends 1750 us above 19200 baud)   [mb_c_7_1.csv]
+  OK    WRONG: CRC bytes swapped                       rejected: frames on the wire ['01 03 6b 1f 61'], expected ['01 03 6b 61 1f']   [mb_x_8_1.csv]
+WS2812
+  OK    four LEDs                                      pixels FF0000 00FF00 0000FF A55A3C; high [16, 32] / low [18, 34] clocks   [ws_a_9_1.csv]
+  OK    two LEDs, latch, one LED                       pixels 123456 800001 | 7FFFFE; high [16, 32] / low [18, 34] clocks; latch 60.8 us   [ws_b_10_1.csv]
+  OK    WRONG: the high time of a 0 too long           rejected: low pulse of 850 ns after a '1' is outside [300, 750]   [ws_x_11_1.csv]
+SPI
+  OK    mode 0, 8 bits, A5 3C 01 FE                    MOSI A5 3C 01 FE; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_m0_12_1.csv]
+  OK    mode 1, 8 bits, A5 3C 01 FE                    MOSI A5 3C 01 FE; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_m1_13_1.csv]
+  OK    mode 2, 8 bits, A5 3C 01 FE                    MOSI A5 3C 01 FE; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_m2_14_1.csv]
+  OK    mode 3, 8 bits, A5 3C 01 FE                    MOSI A5 3C 01 FE; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_m3_15_1.csv]
+  OK    mode 0, 16 bits, least significant bit first   MOSI 1234 8001 F0A5; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_16_16_1.csv]
+  OK    mode 3, 32 bits                                MOSI DEADBEEF 00000001; SCLK 3.08 MHz (phases [6] / [7] clocks)   [spi_32_17_1.csv]
+  OK    mode 0, 8 bits, fastest setting h=0            MOSI 96 69 C3 5A; SCLK 8.00 MHz (phases [2] / [3] clocks)   [spi_fast_18_1.csv]
+  OK    WRONG: program for mode 1, judged as mode 0    rejected: decoded ['0x52', '0x9e', '0x0', '0xff'] ([8, 8, 8, 8] bits), expected ['0xa5', '0x3c', '0x1', '0xfe']   [spi_x_19_1.csv]
+RESULT hw_stage1: PASS   (19 of 19 cases as expected)

@@ -1,0 +1,23 @@
+1. ID and scratch register
+  OK   ID read 1000 times   0 wrong
+  OK   1000 random values through the scratch register   0 wrong
+2. instruction memory, both engines held
+  OK   512 words, random words: written and read back
+  OK   512 words, their complements: written and read back
+3. memory access while the other engine runs
+  OK   engine 0 runs at word 0: 100 words through the other port
+  OK   engine 1 runs at word 300: 100 words through the other port
+4. both engines run programs
+  OK   50 rounds, random counts and load addresses   0 wrong rounds
+5. chip clock against the PC clock
+  OK   WAIT of 120000000 clocks   took 2.997 s -> 40.03 MHz (expected 40 MHz within 1 %)
+6. pad uio[0] toggled by engine 0, read back through INPUTS
+  OK   both levels seen on the pad   [0, 1]
+7. logic analyser on that pad
+  OK   half period 100: 19 levels, high must be 102 clocks, low 103   measured high [102], low [103]
+  OK   half period 1000: 20 levels, high must be 1002 clocks, low 1003   measured high [1002], low [1003]
+  OK   half period 20000: 19 levels, high must be 20002 clocks, low 20003   measured high [20002], low [20003]
+  OK   no management error flag at the end   STATUS(0x80 alive=1 err=0 run=(0, 0) tx_full=(0, 0) rx_avail=(0, 0))
+link: replies with a bad CRC 0; frames the chip rejected as damaged: CRC 0, length 0, sequence 0
+17445 SPI frames in 30.1 s
+RESULT hw_test_chip: PASS

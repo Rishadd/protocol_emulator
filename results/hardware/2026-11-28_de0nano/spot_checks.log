@@ -1,0 +1,11 @@
+  OK    HOLD: three driven pads released 2 to 3 clocks after HOLD rises (2-flop synchroniser) released after 2 clocks (50 ns)   [spot_hold_1_1.csv]
+  OK    IRQ: uo_out[1] rises within a few clocks of the engine's HALT          2 clocks after the instruction before HALT   [spot_irq_2_1.csv]
+  OK    engine 0: uo_out[5] equals pad 2 in every sample (54 edges)            16385 of 16385   [spot_uo_od_e0_3_1.csv]
+  OK    engine 0: open-drain pad 6 is driven exactly when the engine writes 0, only ever low, and rises when released 27 releases; weak pull-up rise 4..4 clocks (100..100 ns)
+  OK    engine 1: uo_out[5] equals pad 2 in every sample (54 edges)            16385 of 16385   [spot_uo_od_e1_4_1.csv]
+  OK    engine 1: open-drain pad 6 is driven exactly when the engine writes 0, only ever low, and rises when released 27 releases; weak pull-up rise 4..4 clocks (100..100 ns)
+  OK    engine 0: the chip's logic analyser and SignalTap see the same 14 changes at the same clock distances identical
+  OK    engine 1: the chip's logic analyser and SignalTap see the same 14 changes at the same clock distances identical
+  OK    after a damaged frame the error flag (STATUS bit 6) is on the MISO wire 6 of 8 captured replies, CRC good: True
+  OK    ... and the CRC error count read back on the wire is non-zero          2 reply(s) with a count
+RESULT hw_spot: PASS   (10 of 10 as expected)

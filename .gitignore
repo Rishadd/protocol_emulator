@@ -47,3 +47,13 @@ results/shared_2026-10-19/*_images/
 
 # local archive of full layout outputs (GDS, netlists); lives on the Windows disk, not in git
 archive/
+
+# Quartus build products of the hardware bring-up projects
+quartus/*/db/
+quartus/*/incremental_db/
+quartus/*/logs/
+quartus/*/*.rpt
+quartus/*/*.qws
+quartus/*/*.log
+quartus/*/*.bak
+quartus/*/capture*.csv

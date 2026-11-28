@@ -50,5 +50,6 @@ Note: `TEST_RESULTS.md`, `EXECUTION_PLAN.md` and `CHALLENGE_CHECK.md` carry the 
 
 | File | Topic |
 |---|---|
+| [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) | hardware test plan from FPGA to silicon, **bench wiring and the state of hardware bring-up**; records in `../results/hardware/` |
 | [info.md](info.md) | datasheet text for the Tiny Tapeout project page |
 | [diagram_full_chip.mmd](diagram_full_chip.mmd), [diagram_core_internal.mmd](diagram_core_internal.mmd) | Mermaid block diagrams |
