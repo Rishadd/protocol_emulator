@@ -1,6 +1,6 @@
 # Host interface: everything that passes between the host and the chip
 
-Status: **built and simulated** (2026-10-18). The host side is `host/chip_host.py` (library) and `host/chip_host_demo.py` (guided tour); the
+Status: **built, simulated, and run on the DE0-Nano (2026-11-28, Raspberry Pi Pico as the SPI master at 1 MHz, chip at 40 MHz)**. The host side is `host/chip_host.py` (library) and `host/chip_host_demo.py` (guided tour); the
 chip side is `src/spi_slave.v`, `src/mgmt.v`, `src/pin_mgr.v`. The Python code talks to the real chip RTL through `tb/tb_host_bridge.v`, so what
 you see in the trace is what the pins carry.
 
@@ -22,13 +22,13 @@ flow control, registers and sessions in sections 3 to 8 holds for both formats.
 | `ui_in[1]` | host -> chip | MOSI |
 | `ui_in[2]` | host -> chip | CS_N (active low) |
 | `uo_out[0]` | chip -> host | MISO (0 while CS_N is high) |
-| `clk`, `rst_n` | host -> chip | system clock (50 MHz target) and reset (Tiny Tapeout board provides both) |
-| `uio[7:0]`, `ui_in[7:3]`, `uo_out[7:1]` | | everything else: protocol pins and the reset-default functions of [PIN_MAP_PLAN.md](PIN_MAP_PLAN.md) |
+| `clk`, `rst_n` | host -> chip | system clock (40 MHz is the submission clock) and reset (Tiny Tapeout board provides both) |
+| `uio[7:0]`, `ui_in[7:3]`, `uo_out[7:1]` | | everything else: protocol pins and the reset-default functions of the pin manager (section 5; register map in `src/pin_mgr.v`) |
 
 The host and the chip are the only two parties on the SPI link; the engines never see it. The host is the SPI master and the chip is a slave,
 mode 0 (CPOL 0, CPHA 0: SCLK idles low, both sides sample on the rising edge), most significant bit first, full duplex.
 
-Timing contract: SCLK high and low phases at least 8 system clocks (160 ns at 50 MHz, i.e. SCLK up to ~3 MHz), CS_N set up at least 4 clocks before
+Timing contract: SCLK high and low phases at least 8 system clocks (200 ns at 40 MHz, i.e. SCLK at most 2.5 MHz; 160 ns at 50 MHz), CS_N set up at least 4 clocks before
 the first SCLK edge and held 4 clocks after the last. SCLK is sampled by the system clock (no SCLK clock tree), hence the minimum.
 
 ## 2. The frame
@@ -91,12 +91,20 @@ All addresses are 16-bit, word aligned. `e` = engine 0 or 1, window base `0x1000
 
 | Address | Name | WRITE | READ |
 |---|---|---|---|
-| base + `0x000` | CTRL | bit 0 = RUN (1 starts the engine from PC 0, 0 holds it in reset); other bits must be 0 | `{16'd0, pc[7:0], 5'd0, fault, halted, RUN}` |
+| base + `0x000` | CTRL | bit 0 = RUN (1 starts the engine at its START address, 0 holds it in reset); other bits must be 0 | `{15'd0, pc[8:0], 5'd0, fault, halted, RUN}` |
+| base + `0x008` | REGION (shared memory) | read only | `{6'd0, limit[9:0], 7'd0, base[8:0]}`: the window the engine holds |
+| base + `0x00C` | START (shared memory) | program counter value at reset; only while RUN = 0 | the value |
 | base + `0x200` | TX_DATA | pushes the 32-bit word into the engine's TX FIFO (only if STATUS showed not full) | 0 |
 | base + `0x204` | RX_DATA | - | head of the RX FIFO; the read **pops** it (only if STATUS showed data), otherwise 0 |
-| base + `0x400 + 4i`, i = 0..255 | IMEM word i | instruction word, **only while RUN = 0** (else err) | 0 (write-only) |
+| base + `0x400 + 4i`, i = 0..255 | IMEM word i (private-memory build only) | instruction word, **only while RUN = 0** (else err) | 0 |
 
-(An older plan, `MGMT_PLAN.md`, put IMEM at `0x100`; the built chip uses `0x400`.)
+**The chip build (`SHARED_IMEM`) has one shared instruction memory** instead of the per-engine windows: physical word `w` = 0..511 is at **`0x0400 + 4w`**. A write is accepted when a held
+engine's memory port is free and no running engine's window holds `w`. With frame v2 the words can be read back while at least one engine is held. Placing images, START and
+the `REGION` check are done by `host/shmem_host.py` ([SHARED_IMEM_PLAN.md](SHARED_IMEM_PLAN.md)).
+
+### Logic analyser window `0x0300..0x03FF` (builds with `LA`)
+
+CTRL, CONFIG, PATTERN, DIV, POST, TRIGCNT, PTR, DATA, TS: the register map is in the header of `src/la_block.v`; host side `host/la_host.py` and `host/la_capture.py`.
 
 ### Pin manager window `0x0200..0x02FF`
 
@@ -106,8 +114,8 @@ All addresses are 16-bit, word aligned. `e` = engine 0 or 1, window base `0x1000
 | `0x0220` | VIOL | `[7:0]` engine 0, `[15:8]` engine 1: logical pins the engine enabled that no pin of its own carries. Write-one-to-clear |
 | `0x0240 + 4k`, k = 1..7 | OPAD (uo_out k) | `[1:0]` owner (0 = default function: IRQ / debug), `[5:3]` remap |
 | `0x0280 + 0x20e + 4i` | ISEL (engine e, logical input i) | `[3:0]` physical input: 0..7 = `uio[0..7]`, 8..12 = `ui_in[3..7]` |
-| `0x02C0` | MISC | `[0]` hold_en, `[1]` trig_en, `[2]` dbg_en (all 1 after reset; cannot change while an engine runs), `[6:4]` debug view used when dbg_en = 0, `[31:16]` IRQ mask |
-| `0x02C4` | IRQ | status, write-one-to-clear: 0/1 RX data e0/e1, 2/3 halted, 4/5 fault, 6 management error (also clears `err`), 7 violation |
+| `0x02C0` | MISC | `[0]` hold_en, `[1]` trig_en (stored, but connected to nothing in the current RTL), `[2]` dbg_en (all 1 after reset; cannot change while an engine runs), `[6:4]` debug view used when dbg_en = 0, `[31:16]` IRQ mask |
+| `0x02C4` | IRQ | status, write-one-to-clear: 0/1 RX data e0/e1, 2/3 halted, 4/5 fault, 6 management error (also clears `err`), 7 violation, 8 logic analyser capture done |
 | `0x02C8` | INPUTS | read only: `[7:0]` uio_in, `[12:8]` ui_in[7:3], `[13]` HOLD active |
 
 Each engine has 8 *logical* pins (the 3-bit pin fields of the instruction set). A physical output pin `p` (or `uo_out[k]`) with owner `e` carries logical pin
@@ -115,9 +123,9 @@ Each engine has 8 *logical* pins (the 3-bit pin fields of the instruction set). 
 input `i` of an engine reads the physical input in ISEL (reset: `uio[i]`). A pin can be claimed or changed only while its current owner is held.
 
 Reset defaults: nothing owned and nothing driven on `uio`; `ui_in[3]` HOLD (high stops both engines and releases every engine-driven pin), `ui_in[4]`
-TRIG_IN (unused until the logic analyser), `ui_in[7:5]` DBG_SEL, `uo_out[1]` IRQ, `uo_out[7:2]` debug view. View 0 = {heartbeat ~1.5 Hz, err, RUN e0, RUN e1,
+TRIG_IN (reaches the logic analyser as channel 9), `ui_in[7:5]` DBG_SEL, `uo_out[1]` IRQ, `uo_out[7:2]` debug view. View 0 = {heartbeat ~1.5 Hz, err, RUN e0, RUN e1,
 halted-or-fault e0, e1}; view 1/2 = the last SPI byte received (bits 3:0 + two toggles / bits 7:4 + clean + CS_N); view 3 = loopback of `ui_in[7:3]` and `uio[0]`;
-view 5 = `uio[5:0]`; views 4, 6, 7 are reserved (memory self-test, logic analyser). These let a chip that does not answer on SPI still be diagnosed.
+view 5 = `uio[5:0]`; view 6 shows the logic analyser state in builds with `LA`; views 4 and 7 are reserved. These let a chip that does not answer on SPI still be diagnosed.
 
 ## 6. Flow control
 
@@ -133,16 +141,25 @@ A word is never lost or duplicated; the worst case is one wasted frame.
 
 ## 7. A session, step by step (what `chip_host_demo.py` does)
 
+(The tour uses the private-memory build; with the shared memory, step 2 writes to `0x0400 + 4w` and also sets START: `ShmemHost` in `host/shmem_host.py`.)
+
 1. **Check** (`status()`): READ CTRL; expect STATUS `0x80`.
 2. **Load firmware**: `CTRL <- 0` (hold), then one WRITE per instruction word to `base+0x400+4i`. The engine's instruction memory is an SRAM macro that the chip fills through its
-   write port only while the engine is held; it cannot be read back over this link. Pad with HALT words so a stray jump stops.
+   write port only while the engine is held (read-back: shared-memory build, frame v2, section 5). Pad with HALT words so a stray jump stops.
 3. **Configure pins** (optional, any time the owner is held): PAD / OPAD / ISEL writes. Unclaimed `uio` pins stay undriven, a safe default.
-4. **Run**: `CTRL <- 1`. The engine starts at PC 0. TX words can be queued before RUN.
+4. **Run**: `CTRL <- 1`. The engine starts at its START address (0 unless set). TX words can be queued before RUN.
 5. **Exchange data**: TX pushes and RX pops as in section 6; poll STATUS/CTRL for `halted`/`fault`.
 6. **Stop / reconfigure**: `CTRL <- 0` releases all the engine's pins (a held engine drives nothing), after which its pins can be re-claimed.
 7. **Diagnose**: STATUS `err`, VIOL for pin mistakes, IRQ status, the debug views on `uo_out[7:2]`.
 
 ## 8. Running the same Python on real hardware
+
+**The link used on the bench (2026-11-28):** a Raspberry Pi Pico running `host/pico_bridge.py` as its `main.py` is a plain SPI master driven over USB serial, and `host/serial_link.py`
+is the PC side: `ChipHost(SerialLink("COM7"))`. Wiring: [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) section 1.1. One 12-byte round trip takes about 1.4 ms, so the FIFOs are fed
+about one word per round trip. `host/link_monitor.py` shows the frames and the chip state in a browser.
+
+**Open from the first board runs:** two damaged-frame events of unknown cause (not seen again in about 136,000 later frames), and `ChipHost.check_err()` still reports a damaged frame
+that frame v2 resent successfully as a rejected access ([HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) section 1.3).
 
 `ChipHost` needs only `link.transfer(frame) -> reply` with equal lengths (12 bytes for the default frame v2, 7 bytes with `protected=False`). A real link is a few lines (Linux spidev shown; any SPI master in mode 0, MSB first works):
 
@@ -154,7 +171,7 @@ class HwLink:
     def transfer(self, mosi): return bytes(self.s.xfer2(list(mosi)))   # CS_N low for the whole call (12 bytes in frame v2, 7 in v1)
 ```
 
-Keep the hardware SPI clock at or below ~3 MHz (section 1) and CS_N low for exactly one frame (12 bytes in v2, 7 in v1). The simulator-only calls (`set_inputs`, `pins`, `wait`, `reset`) have no
+Keep the hardware SPI clock at or below 2.5 MHz at 40 MHz (section 1) and CS_N low for exactly one frame (12 bytes in v2, 7 in v1). The simulator-only calls (`set_inputs`, `pins`, `wait`, `reset`) have no
 hardware equivalent; they are the pins the real board would let you drive and sample.
 
 ## 9. Frame v2: CRC-16, sequence numbers, results that survive a bad wire
@@ -208,7 +225,7 @@ Tested in `host/mgmt_v2_test.py` on the RTL (identification and walking-ones scr
 pop that does not pop twice, gap and conflict refusal, every result code, a program loaded and a FIFO stream moved with pipelined frames) and by 20 planted bugs in the
 controller (`host/mgmt_v2_mutants.py`).
 
-## 10. What is not built yet
+## 10. Not built, and rates
 
-The SRAM self-test (view 4) and the logic analyser (view 6) add registers in the same window, not new framing. The v2 byte rate: a 12-byte frame at 3 MHz takes 32 us;
-with pipelining one FIFO word per frame is about 125 kB/s of payload.
+The memory self-test (debug view 4) is not built. A 12-byte frame at 2.5 MHz takes about 38 us on the wire; with pipelining one FIFO word per frame is about 100 kB/s of payload.
+Through the Pico USB bridge the rate is set by the USB round trip (about 1.4 ms per frame).

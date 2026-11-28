@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Mutation check of the formal proofs: every planted bug must make its proof FAIL (a proof that still passes on a broken design
-proves nothing). Runs in WSL: python3 formal/formal_mutants.py [proof name ...]
+proves nothing). Runs on Linux or WSL: python3 formal/formal_mutants.py [proof name ...]
 Each mutant: (proof, source file, original text, replacement, description); the original text must occur exactly once."""
 import os
 import shutil
@@ -10,7 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "src")
 WORK = os.path.expanduser("~/formal_work/mutants")
-RUNNER = "run_formal_linux.sh" if os.path.exists(os.path.join(HERE, "run_formal_linux.sh")) and os.path.isdir("/nix/store") else "run_formal_wsl.sh"
+RUNNER = "run_formal_linux.sh"
 
 MUTANTS = [
     ("pc_reg", "pc_reg.v", "jump   ? jump_addr     :", "jump   ? jump_addr + 1'b1 :", "a jump lands one word late"),

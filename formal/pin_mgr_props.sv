@@ -1,5 +1,5 @@
 // Formal properties of src/pin_mgr.v (SymbiYosys, formal/pin_mgr.sby). Safety obligations V01 / V02 of the architecture, extended
-// for the pin mapping (docs/PIN_MAP_PLAN.md): only the owning engine ever reaches a pin, through its mapping; an open-drain pad is
+// for the pin mapping (docs/HOST_INTERFACE.md section 5): only the owning engine ever reaches a pin, through its mapping; an open-drain pad is
 // never driven high; the mapping, the input select and the control bits cannot change under a running engine; HOLD releases
 // every engine-driven pin; reset restores the defaults; violations and IRQ status are exact.
 // Environment contract (proved separately for the management controller): a register write is only applied when the pin

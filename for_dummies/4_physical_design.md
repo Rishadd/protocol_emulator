@@ -1,9 +1,8 @@
 # 4. Physical design: turning code into a chip layout, and how close we get
 
-> Covers every branch on GitHub up to 31 October 2026. Main sources: `results/tt_flow_2026-10-19/tt14b_final/` and
-> `results/tt_flow_2026-10-20/sh10_final/` (metrics), `reproduce/flows/README.md`, `src/config.json`, `src/pnr.sdc`,
-> `src/pdn_cfg.tcl`, `librelane_plugin_project/`, `memory.md`, and the branch commits. All numbers come from the design tools.
-> Nothing has been measured on a real chip yet.
+> Updated 29 November 2026. The layout runs described here are those of **October 2026**, made while the design was being worked out. Their result files were removed from the repository
+> on 29 November (the committed ones are in the git history); the numbers are as recorded then. The submission is now `submit/8x4-la-40mhz` (with the logic analyser, 40 MHz).
+> Nothing has been measured on a real chip.
 
 ## What "physical design" means
 
@@ -38,20 +37,12 @@ against the building codes.
 
 ## Our floorplans
 
-Both layouts use **three columns**: engine 0 on the left, engine 1 on the right, shared logic (management, SPI link, pin manager)
-in the middle. Colours show blocks: ALU and registers (red), CRC unit (green), FIFOs (blue), pin manager (cyan).
+The October layouts without the analyser used **three columns**: engine 0 on the left, engine 1 on the right, shared logic (management,
+SPI link, pin manager) in the middle. On `main` of that time (run tt14b) each engine had its own 256-word SRAM under its column; in
+candidate A (run sh10) one shared 512-word SRAM (686 x 220 µm) sat at the bottom centre, the same distance from both engines.
 
-![Module map of run tt14b on main](../results/tt_flow_2026-10-19/tt14b_images/detailedplacement__module_map.png)
-
-*Figure 1. `main` (run tt14b): each engine has its own 256-word SRAM under its column.*
-
-![Module map of run sh10](../results/shared_2026-10-20/sh10_images/detailedplacement__module_map.png)
-
-*Figure 2. Candidate A (`submit/sh10-50mhz`, run sh10): one shared 512-word SRAM (686 x 220 µm) at the bottom centre, the same
-distance from both engines.*
-
-Candidate B (`submit/8la-43mhz`) puts two SRAM blocks side by side along the bottom (programs and analyser buffer) and lets the
-tool place cells freely, without fences.
+With the logic analyser (candidate B of October, and the current submission branch) two SRAM blocks sit side by side along the bottom
+(programs and analyser buffer) and the tool places the cells freely, without fences.
 
 ## Problems solved on the way
 
@@ -97,9 +88,9 @@ lands below 20 ns.
 `main`'s layout is the fastest, probably because each engine has its own small SRAM right below it. The shared memory was chosen
 anyway for flexibility (document 2); its layout is about 1.4 ns slower.
 
-## How accurate are we? The scorecard
+## How accurate were we? The scorecard of 31 October
 
-For candidate A (run sh10):
+For candidate A (run sh10, **not** the version chosen later):
 
 | Check | Goal | Achieved |
 |---|---|---|
@@ -115,16 +106,14 @@ For candidate A (run sh10):
 
 **Accuracy in a second sense: protocol timing.** Every pin change lands exactly on a tick (20 ns at 50 MHz). A UART at 115,200
 baud comes out at 115,207 baud (+0.006 %). Inputs are seen 2 ticks late, and firmware allows for that. A slower clock changes the
-length of a tick, not the logic; `docs/CLOCK_SPEED_EFFECTS.md` recommends 40 MHz as a comfortable operating clock.
+length of a tick, not the logic. [../docs/CLOCK_SPEED_EFFECTS.md](../docs/CLOCK_SPEED_EFFECTS.md) recommended 40 MHz, and that is the chosen clock: on the FPGA board a UART at
+115,200 baud measured 347 ticks of 25 ns per bit (115,274 baud, +0.06 %).
 
 ## What is left
 
-- Choose candidate A (50 MHz, no analyser) or B (43 MHz, analyser), and merge it into `main`.
+- Read the official GitHub build (layout, Tiny Tapeout precheck, gate-level test) of the submission branch pushed on 29 November. An earlier GitHub run of it failed a hold-time check;
+  the branch has a fix with larger hold margins.
 - Judge or fix the slew and capacitance warnings.
-- Run the Tiny Tapeout precheck and the official GitHub build on the final design (no result after the 31 Oct test fix is recorded).
 - Final layout runs after the design freeze (13 Dec 2026), from 14 to 27 Dec, and a fresh voltage-drop check.
 
-**Read more:** `results/shared_2026-10-20/sh10_images/index.html` and `results/tt_flow_2026-10-19/index.html` (every stage as a
-picture), [../reproduce/flows/README.md](../reproduce/flows/README.md),
-[../docs/PROGRESS_REPORT_2026-10-18_to_2026-10-20.md](../docs/PROGRESS_REPORT_2026-10-18_to_2026-10-20.md),
-[../docs/TT_FLOW_RESULTS.md](../docs/TT_FLOW_RESULTS.md), `docs/FETCH_STAGE.md` (branch `exp/fetch-stage`).
+**Read more:** `src/config.json`, `src/pnr.sdc`, `src/pdn_cfg.tcl`, `librelane_plugin_project/`, [../memory.md](../memory.md), `docs/FETCH_STAGE.md` (branch `exp/fetch-stage`).

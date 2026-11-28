@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assembler for the protocol engine ISA (docs/ALU_CRC_I2CSLAVE_PLAN.md 3.1 and instructions.md section 1).
+"""Assembler for the protocol engine ISA (instructions.md section 1).
 
     a = Asm()
     a.CFG(out_pin=6, in_pin=6, osr_msb=1, isr_msb=1)

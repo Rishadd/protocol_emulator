@@ -3,7 +3,7 @@
 # whole frame) and answers with one line of the bytes it read back (or "E <reason>" if the line could not be used; no frame is
 # sent for a line that is not valid hex). All protocol logic stays in host/chip_host.py on the PC.
 # Wiring (3.3 V only): GP18 SCK -> chip SCLK, GP19 MOSI -> chip MOSI, GP16 MISO <- chip MISO, GP17 CS_N -> chip CS_N, common GND.
-# The chip needs at least 8 system clocks per SCLK phase: at 50 MHz keep the SPI clock at or below 3 MHz (1 MHz here).
+# The chip needs at least 8 system clocks per SCLK phase: at 40 MHz keep the SPI clock at or below 2.5 MHz (1 MHz here).
 # "X <bits> <hex>" sends a frame of ANY number of bits (1..128, the value right-aligned, MSB first), clocked by hand, so that a test can
 # cut a frame in the middle of a byte; the answer "X <hex>" holds the bits seen on MISO.
 import sys

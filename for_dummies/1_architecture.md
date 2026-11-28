@@ -1,8 +1,7 @@
 # 1. The architecture of the Protocol Emulator chip, explained simply
 
-> Covers every branch on GitHub up to 31 October 2026. The chip described here is the one on the two submission branches,
-> `submit/sh10-50mhz` and `submit/8la-43mhz`. `main` holds an older version (20 October). The branch map at the end says what
-> each branch contains.
+> Updated 29 November 2026. The chip described here is the one on `main`, which has the same chip Verilog as the submission branch `submit/8x4-la-40mhz`. The branch map at the end says
+> what each branch contains.
 
 ## The big idea
 
@@ -49,12 +48,12 @@ collects bits from a pin; a **loop counter** and a **delay counter**; a **CRC un
 need; a **line coder** for USB's special bit encoding; and a **pin block** with 8 "logical" pins.
 
 **The golden rule:** every instruction takes exactly one clock tick, and an instruction with a delay `d` takes `d + 1` ticks.
-At 50 MHz one tick is 20 ns (20 billionths of a second). There are no interrupts and no caches, so nothing can change the
+At 40 MHz, the clock chosen for the chip, one tick is 25 ns (25 billionths of a second). There are no interrupts and no caches, so nothing can change the
 timing, and you can work out the time of every pin change on paper. The engine knows 31 instruction types (opcodes 0 to 30).
 
 ## How "emulation" works: an example
 
-To send the letter 'A' over a UART at 115,200 bits per second, each bit must last 8.68 microseconds, which is 434 ticks at 50 MHz.
+To send the letter 'A' over a UART at 115,200 bits per second, each bit must last 8.68 microseconds, which is 347 ticks at 40 MHz.
 The program takes a byte from the TX FIFO, pulls the pin low for one bit time (the start bit), puts the 8 data bits on the pin one
 after another, then holds the pin high for one bit time (the stop bit). That is the whole transmitter: 12 instructions.
 
@@ -141,32 +140,22 @@ The optional **logic analyser** records 16 channels (8 pads, 5 inputs, both RUN 
 | 17 Oct | 256 words per engine, one SRAM each | `main` |
 | 18 Oct | extra fetch pipeline stage | `exp/fetch-stage` (not merged: no speed gain) |
 | 19–20 Oct | **one shared 512-word, 2-port SRAM** with `REGION` windows; logic analyser built | `shared/on-v2`, `check/shared-sh8` |
-| 31 Oct | two submission candidates (table below) | `submit/sh10-50mhz`, `submit/8la-43mhz` |
-
-| | Candidate A (`submit/sh10-50mhz`) | Candidate B (`submit/8la-43mhz`) |
-|---|---|---|
-| Logic analyser | not built in | built in (a second 2-port SRAM as its buffer) |
-| Clock in `info.yaml` | 50 MHz | 43 MHz |
-| Worst-case speed reached | 19.71 ns per tick (50.7 MHz) | 22.4 ns per tick (44.6 MHz) |
-
-The repository does not record which one will be submitted. Both use 8 x 4 Tiny Tapeout tiles (1.72 mm x 0.71 mm).
+| 31 Oct | two submission candidates, 50 MHz without and 43 MHz with the logic analyser | `submit/sh10-50mhz`, `submit/8la-43mhz` |
+| 11–12 Nov | 8 x 4 tiles approved; chosen: **with the analyser at 40 MHz** | `submit/8x4-la-40mhz` |
+| 28 Nov | the whole chip runs on a DE0-Nano FPGA board at 40 MHz | `main` |
 
 ## Branch map
 
-| Branch | Last change | What it holds |
-|---|---|---|
-| `main` | 2 Nov (chip 20 Oct) | private 256-word memory per engine, 29 opcodes, frame v2, pin re-routing, line coder, layout tt14b, these notes |
-| `two-tier` | 13 Oct | the L1 + L2 memory experiment (phases 0–6 done, 7 unfinished) |
-| `exp/fetch-stage` | 18 Oct | fetch-stage experiment |
-| `ci/gpl-phi`, `ci/gpl-noroute` | 18 Oct | one-line layout settings tried on GitHub's build (`gpl-phi` adopted, `gpl-noroute` cancelled) |
-| `shared/on-v2` | 20 Oct | shared memory, frame v2, logic analyser phases 1–3 (working branch) |
-| `check/shared-sh8` | 20 Oct | `shared/on-v2` plus the sh8 layout settings, pushed to run GitHub's official build |
-| `submit/sh10-50mhz` | 31 Oct | candidate A; the code it shares with B passes 70 of 70 test suites |
-| `submit/8la-43mhz` | 31 Oct | candidate B: same code, plus the analyser in the layout |
+| Branch | What it holds |
+|---|---|
+| `main` | the current chip (shared memory, frame v2, pin re-routing, line coder, logic analyser), host software, tests, FPGA bring-up, these notes. Its layout settings are still the 50 MHz ones without the analyser |
+| `submit/8x4-la-40mhz` | **the submission candidate**: the same chip Verilog, laid out with the logic analyser for 40 MHz |
+| `submit/sh10-50mhz`, `submit/8la-43mhz`, `submit/6x4-nola-40mhz` | earlier candidates, not chosen |
+| `shared/on-v2`, `check/shared-sh8` | the 20 October working branches of the shared memory (since merged into `main`) |
+| `two-tier` | the L1 + L2 memory experiment (not merged) |
+| `exp/fetch-stage` | fetch-stage experiment (not merged) |
+| `ci/gpl-phi`, `ci/gpl-noroute` | one-line layout settings tried on GitHub's build |
 
-Earlier local branches (`feat/shared-imem`, `feat/frame-v2`, `merge/frame-v2`, `exp/shared-timing`, `clean/v1`) were merged into
-these; a backup is in `reproduce/branches.bundle`.
-
-**Read more:** `docs/CODE_GUIDE.md` (submission branches), [../docs/HOST_INTERFACE.md](../docs/HOST_INTERFACE.md),
+**Read more:** [../docs/CODE_GUIDE.md](../docs/CODE_GUIDE.md), [../docs/HOST_INTERFACE.md](../docs/HOST_INTERFACE.md),
 [../instructions.md](../instructions.md), [../docs/PROTOCOL_EMULATOR_ARCHITECTURE.md](../docs/PROTOCOL_EMULATOR_ARCHITECTURE.md)
 (the original target design, partly out of date).

@@ -1,14 +1,15 @@
 # Programmable Protocol Emulator ASIC
 
-Architecture v1.0 | proposal 2026-09-26, updated to the built chip 2026-10-31 | Status: **built and verified in simulation; two engines, shared 512-word SRAM, 31 opcodes, 13 protocols; layout clean at 8x4**
+Architecture v1.0 | proposal 2026-09-26, status updated 2026-11-29 | Status: **built; verified in simulation; the whole chip runs on an FPGA (2026-11-28); two engines, shared 512-word SRAM, 31 opcodes, 13 protocols; 8x4 tiles**
 
-## 0. Implementation status (2026-10-31)
+## 0. Implementation status (2026-11-29)
 
-> **Decision 2026-11-11: the 8x4 template has been approved and is the die size we continue with. The 6x4 variant is not pursued** (branch `submit/6x4-nola-40mhz` stays on GitHub only as a record: with the fenced 6s6a placement it passed the local flow and precheck at about 24.8 ns, but it is not the chosen chip).
+> **Decisions.** 2026-11-11: the 8x4 template has been approved and is the die size; the 6x4 variant is not pursued. 2026-11-12: the chip to submit is the version with the logic
+> analyser at **40 MHz** (branch `submit/8x4-la-40mhz`).
 
 > **How to read this document.** §0 to §4 and the §3 diagram describe what is built. **§5 to §14 are the original design proposal (2026-09/10)** kept for the reasoning;
-> where they disagree with the source, the source wins. For how the code works now read [CODE_GUIDE.md](CODE_GUIDE.md); for results [TEST_RESULTS.md](TEST_RESULTS.md),
-> [HANDOFF_WINDOWS.md](HANDOFF_WINDOWS.md) and `../memory.md`.
+> where they disagree with the source, the source wins. For how the code works read [CODE_GUIDE.md](CODE_GUIDE.md); for hardware results [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md);
+> for open items [TODO.md](TODO.md) and the history `../memory.md`. Documents this proposal refers to that are no longer here were removed on 2026-11-29 and are in the git history.
 
 What exists in `src/`:
 
@@ -19,14 +20,14 @@ What exists in `src/`:
 | Pin manager (`pin_mgr.v`) | **Built**: owner, remap and open-drain per pad, input select per engine pin, HOLD, IRQ, sticky violations |
 | Management (`spi_slave.v`, `mgmt.v`) | **Built**: frame v1 (7 bytes) and frame v2 (12 bytes, CRC-16, sequence numbers, retry-safe) |
 | Timestamp and trigger | **Built** (`TSTAMP`, `RPUT TRIG`); no event fabric or deadline unit |
-| Logic analyser (`la_block.v`, `la_unit.v`, build option `-DLA`) | **Built** (phases 1 to 3); engine debug, sniffers, formal and chip-level mutants not built |
+| Logic analyser (`la_block.v`, `la_unit.v`, build option `-DLA`) | **Built** (phases 1 to 3 and the VCD capture tool); in the layout on the submission branch; engine debug, sniffers and the analyser's formal proofs not built |
 | Event fabric, trace, BIST, watchdog, parity | Not built, by decision |
 | Firmware | 13 protocols as generators in `host/*_prog.py` (UART, SPI, I2C, CAN, JTAG, Modbus, 1-Wire, SWD, PS/2, USB, WS2812, ...) |
-| Verification | 70 of 70 regression suites pass (`results/regression_2026-10-30/`): unit testbenches, differential test against `isa_model.py`, protocol suites, chip-level suites, mutation tests, formal proofs |
-| Physical design | IHP CMOS5L via LibreLane on an 8x4 die: run `sh10` (shared memory, no analyser) 19.71 ns slow-corner period (50.7 MHz), LVS clean, 0 DRC, 0 antenna. Candidate B adds the analyser at about 22.4 ns (43 MHz). Decision pending |
-| FPGA | DE0-Nano top `src/fpga/de0_nano_chip_top.v` with block-RAM stand-in; verified in simulation only. UART TX/RX/duplex ran on the board earlier with a simpler design |
+| Verification | unit testbenches, differential test against `isa_model.py`, protocol suites, chip-level suites, mutation tests, nine formal proofs. Last all-pass full regression 2026-10-30 (70 suites, `results/regression_2026-10-30/`); the code has changed since and `regress.py` now has 72 suites |
+| Physical design | IHP CMOS5L via LibreLane on an 8x4 die. Submission: logic analyser in, 40 MHz (`submit/8x4-la-40mhz`). `src/config.json` and `info.yaml` on `main` are still the 50 MHz layout without the analyser |
+| FPGA | **the whole chip runs on a DE0-Nano at 40 MHz** (`quartus/chip_pico`, 2026-11-28, Raspberry Pi Pico host): transmit tests judged on SignalTap for UART, Modbus, WS2812, SPI master, JTAG, SWD, I2C master and SMBus; every chip feature PC-checked. No external protocol device yet; 1-Wire, PS/2, CAN timing, 10BASE-T and USB open |
 
-Next: choose the clock (50 or 43 MHz), RTL freeze 2026-12-13, final flows, hardware bring-up ([HANDOFF_WINDOWS.md](HANDOFF_WINDOWS.md) section 8).
+Next: transmit stages 3 and 4 on the FPGA, a clean full regression, RTL freeze 2026-12-13, final flows ([TODO.md](TODO.md)).
 
 Design principle that held throughout: **no protocol-specific hardware**. Framing, clocking and open-drain behaviour are firmware idioms (`SETH`/`SETLO`/`DIRO`/`DIRI`);
 the only protocol-flavoured units are the generic CRC unit and the USB line coder.
@@ -47,9 +48,8 @@ Baseline as built: two engines, eight logical pins each mapped onto eight
 bidirectional pads, one shared 512 x 32-bit instruction SRAM, 4-deep FIFOs, 8
 registers per engine, CRC and USB line-coder units, timestamp and trigger, and an
 optional logic analyser. Flip-flop instruction storage was the first version; it
-was 80 % of the chip, so it was replaced by the SRAM macro (study:
-[ASIC_AREA_AND_MEMORY_STUDY.md](ASIC_AREA_AND_MEMORY_STUDY.md)). Clock target:
-50 MHz (layout 19.71 ns at the slow corner), or 43 MHz with the analyser.
+was 80 % of the chip, so it was replaced by the SRAM macro. Submission clock:
+40 MHz, with the logic analyser.
 
 
 Two engines permit two independent simple tasks, or a cooperating pair such as
@@ -342,13 +342,9 @@ Ethernet. Include direction turnaround and board propagation in timing budgets.
 
 ## 6. Management, Loading, and Data Movement
 
-> **As built (2026-10-11).** The management controller exists with an **interim 7-byte frame** (`op`, 16-bit address, 32-bit
-> data, big endian, no sequence number, no CRC, response STATUS in byte 0) and the engine windows `0x1000`/`0x2000`
-> (`+0x000` CTRL, `+0x100+4i` instruction words, `+0x200` TX FIFO, `+0x204` RX FIFO). Writes commit on CS_N rising of a
-> complete frame; instruction writes are accepted only while that engine's RUN is 0; TX pushes and RX pops are exactly-once
-> via the frame's own STATUS. The FIFO addresses and the STATUS word differ from the register table below, which stays
-> the target. The sections that follow (12-byte CRC frame, pipelined responses, duplicate-sequence cache, ID/capability
-> registers) are **not built**; see [MGMT_PLAN.md](MGMT_PLAN.md) for the as-built contract and the deferred list.
+> **As built (2026-11-29).** The management controller has two frame types: v1 (7 bytes) and the protected v2 (12 bytes, CRC-16, sequence numbers, pipelined results, retry-safe), with
+> ID / VERSION / CAPABILITY / SCRATCH / ERRCNT registers. The register map that was built is in [HOST_INTERFACE.md](HOST_INTERFACE.md) and the header of `src/mgmt.v`; it differs from the
+> proposed table below.
 
 The hardware management controller is intentionally fixed-function and never
 implemented by a protocol engine. Its operation requires clock and reset logic,
@@ -453,12 +449,8 @@ Rates below are proposed qualification targets at 48 MHz, not compliance claims.
 Final supported rates are the minimum allowed by instruction schedules, input
 synchronization, pad/wrapper timing, external electronics, and buffering.
 
-*Measured so far (2026-10-11, 50 MHz FPGA clock, not the 48 MHz target):* UART TX and RX 8N1 at 9.6-115.2 kbaud are
-cycle-exact in simulation and work on a DE0-Nano with an HC-05 module, including full-duplex echo at 115200 with TX and RX
-on separate engines (RX checks the stop bit and rejects start-bit glitches; tolerates about -4.5 % to +5 % peer baud error). SPI master and slave (all
-4 modes) and the I2C master (100/400/1000 kHz, UM10204 timing checked) are verified in simulation at engine level and on
-the full chip through the management link, also concurrently on the two engines ([SPI_RESULTS.md](SPI_RESULTS.md),
-[I2C_RESULTS.md](I2C_RESULTS.md), [WORKLOAD_RESULTS.md](WORKLOAD_RESULTS.md)). JTAG exists only as draft firmware.
+*Measured since: all the protocols of this table except 10 Mbit Ethernet receive exist as firmware and pass simulation; what has run on the FPGA is listed in
+[HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) and at the top of [../instructions.md](../instructions.md). The table below is the original proposal.*
 
 | Protocol | Baseline or extension | Firmware responsibilities and limits |
 | --- | --- | --- |
@@ -767,7 +759,7 @@ SPI) 41,385. At the template's 60 % placement density the usable cell budget is 
 design leaves no room for CTS, a pin manager, trace or BIST. The storage ledger above is therefore *not* a flop budget:
 flops cost 49 um^2 per bit (67 with an enable) because the library has no plain or enable flop. With four 1P 64x16 SRAM macros
 the same chip is **143,425 um^2 (19.9 %)**; a shared 2P 256x32 macro is estimated at about 182k (25 %). Full tables, risks
-and the recommendation are in [ASIC_AREA_AND_MEMORY_STUDY.md](ASIC_AREA_AND_MEMORY_STUDY.md).
+and the recommendation are in ASIC_AREA_AND_MEMORY_STUDY.md (removed; in the git history).
 
 Working feasibility hypothesis: this modest two-engine configuration can fit
 6x4 while preserving diagnosis. The first cheap disconfirming checks are actual
@@ -885,7 +877,7 @@ requires its own scan/ATPG report if that path is implemented.
 
 ## 13. Delivery Milestones and Approval Gates
 
-*Status 2026-10-11:* milestones 1-2 are partly done (two-engine scope accepted and built; ISA frozen; UART firmware measured,
+*Status 2026-10-11 (old; for the current state see §0):* milestones 1-2 are partly done (two-engine scope accepted and built; ISA frozen; UART firmware measured,
 SPI/I2C not; register ABI only partly frozen), milestone 3 is partly done (management, run gating; no CRC, safety latch or
 ownership), milestone 4 is done (UART TX and RX, verified on RTL and on an FPGA), and milestone 5 is partly done (second engine
 in; trace/test not; first synthesis estimate done, no placement or routing). Milestones 6-9 have not started.
@@ -941,7 +933,7 @@ not values asserted by these references.
   and `ihp-sg13g2/libs.ref/sg13g2_sram` (macro datasheets, LEF, liberty, Verilog); the SRAM example's `src/config.json` and
   `pdn_cfg.tcl` (`urish/ttihp-sram-test`); CMOS5L template `info.yaml`, `src/config.json`, `.github/workflows/gds.yaml`,
   `test/Makefile`; [Tiny Tapeout memory guide](https://www.tinytapeout.com/specs/memory/); [Tiny Tapeout IHP 0.4 (sg13cmos5l) shuttle](https://tinytapeout.com/chips/ttihp0p4/).
-  Summaries and numbers: [ASIC_AREA_AND_MEMORY_STUDY.md](ASIC_AREA_AND_MEMORY_STUDY.md).
+  Summaries and numbers: ASIC_AREA_AND_MEMORY_STUDY.md (removed; in the git history).
 
 Protocol compliance work must additionally pin the relevant UART profile,
 peer-specific SPI timing, NXP I2C specification, and the selected USB/CAN/IEEE

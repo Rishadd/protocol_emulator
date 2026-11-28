@@ -1,4 +1,4 @@
-// Debug views: the default function of uo_out[7:2] (docs/PIN_MAP_PLAN.md section 4), selected by DBG_SEL = ui_in[7:5]
+// Debug views: the default function of uo_out[7:2] (docs/HOST_INTERFACE.md section 5 section 4), selected by DBG_SEL = ui_in[7:5]
 // (or by MISC[6:4] once DBG_SEL is released for protocol use). Answers the bring-up questions that cannot wait for a
 // working management link. view[0] drives uo_out[2], view[5] uo_out[7].
 //   0  heartbeat (clk / 2^25, ~1.5 Hz at 50 MHz), management error, RUN e0, RUN e1, halted-or-fault e0, halted-or-fault e1

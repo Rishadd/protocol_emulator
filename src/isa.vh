@@ -26,7 +26,7 @@
 `define OP_JPL    5'd18  // [7:0] addr, [10:8] pin : jump if pin_in[pin] == 0, else advance
 `define OP_JPO    5'd19  // [7:0] addr : jump if the next OSR bit is 1, else advance; OSR shifts (bit consumed)
 `define OP_PUSHI  5'd20  // v      : block until rx_fifo not full; rx_fifo <= zero-extended v; ISR untouched
-// ---- register / ALU / CRC extension (docs/ALU_CRC_I2CSLAVE_PLAN.md section 3.1)
+// ---- register / ALU / CRC extension (instructions.md section 1)
 `define OP_LDI    5'd21  // [26:24] rd, [23:0] imm24 : R[rd] <= imm24 (zero-extended), flags unchanged
 `define OP_ALU    5'd22  // [26:23] func, [22:20] rd, [19:17] rs, [16] use_imm, [15:0] imm16 : R[rd] <= R[rd] func (use_imm ? imm16 : R[rs])
 `define OP_JCC    5'd23  // [10:8] cond, [7:0] addr : jump if the condition holds on the flags, else advance

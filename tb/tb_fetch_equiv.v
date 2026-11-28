@@ -58,7 +58,7 @@ module tb_fetch_equiv;
 
     // Word 0 never holds PULL/PUSH: while the engine is held (RUN=0) control_unit still decodes
     // word 0 and its tx_rd_en / rx_wr_en reach the FIFOs. That quirk exists in the original
-    // engine too (see docs/SRAM_INSTR_MEM_RESULTS.md); it is timing-shifted by the new read
+    // engine too (see memory.md B3); it is timing-shifted by the new read
     // latency, so the lockstep comparison keeps it out and compares everything else strictly.
     function [31:0] rand_instr(input integer idx);
         reg [31:0] w;

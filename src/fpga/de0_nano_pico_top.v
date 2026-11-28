@@ -3,7 +3,7 @@
 //
 //   clock      50 MHz oscillator -> PLL (pll40.v) -> 40 MHz chip clock, the submitted chip's clock
 //   management SPI, GPIO-1 header JP2:  mgmt_sclk -> ui_in[0], mgmt_mosi -> ui_in[1], mgmt_cs_n -> ui_in[2], mgmt_miso <- uo_out[0]
-//   pad[7:0]   protocol pads uio[7:0] on the 2x13 header (same FPGA pins as quartus/pe_chip gpio2[8:1])
+//   pad[7:0]   protocol pads uio[7:0] on the 2x13 header (pin numbers in quartus/chip_pico/chip_pico.qsf)
 //   irq        uo_out[1]
 //   KEY0 = reset. The chip is also held in reset until the PLL has locked.
 //   LED[0] = IRQ, LED[1] = 40 MHz heartbeat (about 1.2 Hz), LED[7:2] = debug view uo_out[7:2]

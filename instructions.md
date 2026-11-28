@@ -2,10 +2,34 @@
 
 Companion to the RTL in [src/](src/) and the tests in [tb/](tb/). This is the
 contract the host loader must follow when it writes programs into instruction
-memory. Anything marked **VERIFIED** has passed simulation (`run_tests.ps1`, the Python suites in `host/`, and the management/duplex
-testbenches); UART TX and RX have also run on a DE0-Nano. SPI master and slave (all 4 modes), the I2C master and slave
-(100/400/1000 kHz), SMBus PEC, Modbus RTU, 1-Wire, JTAG and CAN 2.0A are verified in simulation only, each against a peer model
-written from the specification (see the results documents named in each section). Status as of 2026-10-18.
+memory. **VERIFIED** means the self-checking simulation suites in `host/` and `tb/` passed (each protocol against a peer model written from the
+specification). Hardware results are in the table below. Last updated 2026-11-29.
+
+### What has run on hardware (DE0-Nano + Raspberry Pi Pico 2 W, whole chip at 40 MHz, 2026-11-28)
+
+Nothing was wired to the protocol pins: no external device has been used, and electrical levels were not measured. **SignalTap** = judged from a capture of the
+chip's pins. **PC-checked** = the PC checked the replies, with the partner (the other engine or a test stimulus) inside the FPGA. Records:
+[results/hardware/](results/hardware/), [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md) sections 1.4 and 1.5.
+
+| Protocol | On the FPGA |
+|---|---|
+| UART TX | SignalTap, both engines (9600, 19200, 115200, 1,000,000 baud) |
+| UART RX | PC-checked |
+| SPI master, modes 0-3 | SignalTap (data sent on MOSI), both engines; MISO data PC-checked |
+| SPI slave, 4 modes | PC-checked |
+| I2C master | SignalTap, both engines (100 kHz, 400 kHz, 1 MHz timing as sampled) |
+| I2C slave | PC-checked |
+| SMBus PEC | SignalTap, both engines |
+| Modbus RTU | transmit: SignalTap; receive: PC-checked |
+| JTAG | SignalTap, both engines; TDO looped back from TDI and PC-checked |
+| SWD host | SignalTap, both engines (partner: a small target program on the other engine) |
+| WS2812 | SignalTap, both engines |
+| CAN 2.0A | data PC-checked; transmit timing not yet judged on SignalTap |
+| 1-Wire, PS/2, 10BASE-T transmit | not yet tested on hardware |
+| USB low speed (device) | not tested (no USB host on the bench); only the line coder was tested, engine to engine |
+
+All timing examples below are written for a **50 MHz** clock unless they say otherwise. The board runs and the submission clock is **40 MHz**: the generators
+take the clock into account (`PROTO_FCLK=40e6`, or their `f_clk` argument), so regenerate the programs for the clock you use.
 
 ---
 
@@ -25,7 +49,7 @@ One operand, one meaning per opcode. No sub-fields except `CFG`.
 |---|---|---|---|---|---|
 | 0 | `00000` | `NOP` | — | nothing | 1 |
 | 1 | `00001` | `WAIT d` | delay | hold PC | d+1 |
-| 2 | `00010` | `JMP a` | addr[7:0] | pc ← a | 1 |
+| 2 | `00010` | `JMP a` | addr[7:0], bit 11 = address bit 8 | pc ← a | 1 |
 | 3 | `00011` | `HALT` | — | halted=1, fault=0 | — |
 | 4 | `00100` | `SETL n` | count[15:0] | loop counter ← n | 1 |
 | 5 | `00101` | `DJNZ a` | addr[7:0] | loop--; jump to a if result ≠ 0 | 1 |
@@ -51,10 +75,14 @@ One operand, one meaning per opcode. No sub-fields except `CFG`.
 | 25 | `11001` | `RPUT dst,rs` | `[2:0]` rs, `[6:4]` dst | OSR / ISR / loop counter / RX FIFO ← R[rs] | 1 (+stall) |
 | 26 | `11010` | `WAITR rs` | `[2:0]` rs | hold PC R[rs][26:0]+1 cycles (WAIT with the delay from a register) | R+1 |
 | 27 | `11011` | `CRC cop,rs` | `[26:24]` cop, `[2:0]` rs | CRC unit: RST, set POLY / INIT / XOROUT / FMT, feed a BIT or a BYTE | 1 |
-| 28–31 | | *(reserved)* | | | trap |
+| 28 | `11100` | `LINE lop,rs` | `[26:24]` lop, `[2:0]` rs | line coder command ([docs/LINE_CODER.md](docs/LINE_CODER.md)) | 1 (+stall) |
+| 29 | `11101` | `REGION` | `[8:0]` base, `[18:9]` limit | shared memory: the window this engine may fetch from, once per run (traps without `SHARED_IMEM`) | 1 |
+| 30 | `11110` | `TSTAMP rd` | `[2:0]` rd | R[rd] ← free-running 32-bit clock counter | 1 |
+| 31 | `11111` | *(reserved)* | | trap | |
 
 `CFG` operand: `[2:0]` out_pin, `[5:3]` in_pin, `[6]` OSR MSB-first, `[7]` ISR MSB-first. Opcodes 21–27 are described in the section
-"Register, ALU and CRC extension" below; opcodes 0–20 are unchanged by it (encodings, timing, behaviour).
+"Register, ALU and CRC extension" below; opcodes 0–20 are unchanged by it (encodings, timing, behaviour). `src/isa.vh` is the authoritative opcode list.
+Jumps (`JMP`, `DJNZ`, `JPH`, `JPL`, `JPO`, `JCC`) take address bit 8 from operand bit 11, so they reach all 512 words of the shared memory.
 
 **Trap** = `halted=1, fault=1`, PC frozen, no side effects. Only reset clears it.
 
@@ -82,7 +110,6 @@ d = cycles_per_bit − (number of 1-cycle instructions in the bit loop) − 1
 
 ### Register, ALU and CRC extension (opcodes 21–27) — **VERIFIED**
 
-Design and test evidence: [docs/ALU_CRC_I2CSLAVE_PLAN.md](docs/ALU_CRC_I2CSLAVE_PLAN.md), [docs/ALU_CRC_RESULTS.md](docs/ALU_CRC_RESULTS.md).
 Per engine: 8 registers R0–R7 (32 bit, reset 0, cleared when the engine is held), flags **Z N C**, and one programmable CRC unit.
 `host/asm.py` is the assembler (labels, `Asm.words()`), `host/isa_model.py` the cycle-exact model used by the differential test.
 
@@ -103,8 +130,8 @@ Per engine: 8 registers R0–R7 (32 bit, reset 0, cleared when the engine is hel
 
 `JCC` conditions: 0 Z, 1 NZ, 2 C, 3 NC, 4 N, 5 NN, 6 GTU (C and not Z), 7 LEU (not C or Z). After `CMP a,b`: equal = Z, a ≥ b = C, a < b = NC.
 `RGET` sources (`[6:4]`): 0 OSR, 1 ISR, 2 loop counter, 3 pins (8 bit, 2 clocks old), 4 CRC value (directly after a `CRC` instruction it
-waits 1 clock, see below), 5 TX FIFO word (pops; stalls while empty).
-`RPUT` destinations: 0 OSR, 1 ISR, 2 loop counter (low 16 bits), 3 RX FIFO (stalls while full). A stalled instruction holds the PC with no side effect.
+waits 1 clock, see below), 5 TX FIFO word (pops; stalls while empty), 6 line coder status and received byte, 7 FIFO fill levels (never stalls).
+`RPUT` destinations: 0 OSR, 1 ISR, 2 loop counter (low 16 bits), 3 RX FIFO (stalls while full), 4 trigger line to the logic analyser. A stalled instruction holds the PC with no side effect.
 `CRC` ops (`[26:24]`): 0 RST (register ← init), 1 POLY, 2 INIT, 3 XOROUT, 4 FMT (`[4:0]` width−1, `[5]` refin, `[6]` refout) ← R[rs]; 5 BIT feeds `R[rs][0]`;
 6 BYTE feeds `R[rs][7:0]` (LSB first when refin, MSB first otherwise; 8 bit steps in one cycle); 7 traps. Reset configuration: CRC-32
 (poly 04C11DB7, init and xorout FFFFFFFF, reflected). Any Rocksoft model of width 1–32 can be programmed; `RGET rd,CRC` returns
@@ -113,7 +140,7 @@ waits 1 clock, see below), 5 TX FIFO word (pops; stalls while empty).
 order, one per clock, so `CRC` instructions can follow each other back to back). The only visible effect: `RGET rd,CRC` placed directly after a
 `CRC` instruction waits 1 clock (2 clocks in total) and then reads the updated value; one instruction or more in between, it takes 1 clock.
 `Asm.arrivals` counts this; `Asm.crc_read_waits()` lists such places. None of the protocol firmware has one. This pipeline stage takes the
-instruction fetch, decode and register read out of the path into the 8-step CRC chain (docs/TEST_RESULTS.md section 8.4).
+instruction fetch, decode and register read out of the path into the 8-step CRC chain.
 `WAITR` makes bit times that are not a constant possible (`host/can_prog.py` pads every loop iteration to an exact `cpb` clocks with a per-exit `WAITR`).
 
 ---
@@ -138,7 +165,7 @@ addr  mnemonic       hex (D=432, 115200)  hex (D=5206, 9600)   note
 11    JMP   3        10000003             10000003
 ```
 
-**Baud math** (50 MHz clock): bit period = D+2 cycles.
+**Baud math** (50 MHz clock): bit period = D+2 cycles. At 40 MHz, 115200 baud is 347 cycles per bit (D = 345).
 
 | Baud | cycles/bit | D | D hex | actual baud | error |
 |---|---|---|---|---|---|
@@ -167,12 +194,11 @@ before the first simulation).
 
 ---
 
-## 2b. UART RX — **VERIFIED** (`tb_de0_nano_rx_top`, `tb_mgmt_read`, `tb_mgmt_duplex`; also on the DE0-Nano)
+## 2b. UART RX — **VERIFIED** (`tb_de0_nano_rx_top`, `tb_mgmt_read`, `tb_mgmt_duplex`, `host/uart_rx_check_test.py`; hardware: table above)
 
 8N1, LSB-first, with start-bit glitch filter, stop-bit check and break event (15 words). Pin map: `pin 1` = RX (`in_pin=1`). Generated by
 `host/uart_rx_prog.py` into `src/fpga/uart_rx_prog.hex`. Level waits only: no edge-detect opcode is needed.
 
-```
 Run `python host/uart_rx_prog.py` to print the 15 words (for example `D=432`, 115200 baud at 50 MHz); the structure is:
 
 ```
@@ -205,13 +231,12 @@ first frame (samples land ~200 cycles off centre). The program therefore waits f
 waiting for the start bit. This is fixed in firmware only; the RTL is unchanged.
 
 **Host procedure:** load the 15 words, run, then pop `rx_fifo` whenever it is not empty. Over the management link that is
-a read of `base+0x204` after STATUS shows data ([docs/MGMT_PLAN.md](docs/MGMT_PLAN.md)).
+a read of `base+0x204` after STATUS shows data ([docs/HOST_INTERFACE.md](docs/HOST_INTERFACE.md)).
 
 ---
 
-## 3. SPI master and slave, modes 0-3 — **VERIFIED** (simulation only, `host/spi_test.py`)
+## 3. SPI master and slave, modes 0-3 — **VERIFIED** (`host/spi_test.py`; hardware: table above)
 
-Design, host rules and limits: [docs/SPI_PLAN.md](docs/SPI_PLAN.md); results: [docs/SPI_RESULTS.md](docs/SPI_RESULTS.md).
 All 8 programs (master/slave x 4 modes, any bit order, 1..32 bits per CS frame) come from `host/spi_prog.py`;
 `python host/spi_prog.py` prints them. Pin map: `2`=SCLK, `3`=MOSI, `4`=MISO, `5`=CS (active low).
 Host data: one FIFO word per CS frame; TX word `v << (32-n)` (MSB-first) or `v` (LSB-first); RX value `w & mask`
@@ -273,9 +298,8 @@ Measured slave contract (system clocks; at 50 MHz multiply by 20 ns): SCLK half 
 CS fall to first edge >= 6 (CPHA=0) / 1 (CPHA=1), CS inactive >= 4. Response: samples MOSI 1-3 clocks after the edge,
 updates MISO 3-5 clocks after the shift edge, releases MISO 3 clocks after CS rises.
 
-## 4. I2C master and slave — **VERIFIED** (simulation only, `host/i2c_test.py`, `host/i2c_slave_test.py`)
+## 4. I2C master and slave — **VERIFIED** (`host/i2c_test.py`, `host/i2c_slave_test.py`; hardware: table above)
 
-Design and limits: [docs/I2C_PLAN.md](docs/I2C_PLAN.md); results: [docs/I2C_RESULTS.md](docs/I2C_RESULTS.md).
 Program from `host/i2c_prog.py` (`master(khz, f_clk, timeout_us=25000)`, 76 words, 100 / 400 / 1000 kHz; delays follow the UM10204
 minimums with 2 clocks of margin and the period padded to the nominal speed). Every wait for the bus is bounded: after `timeout_us` the master releases SDA and SCL,
 pushes `EV|4` (`0x04000004`) and drops the queued words up to the next one with S.
@@ -328,7 +352,7 @@ every byte of the transaction, address bytes included. Bus timing is that of the
 
 ---
 
-## 5. JTAG (IEEE 1149.1) — **VERIFIED** (simulation only, `host/jtag_test.py`)
+## 5. JTAG (IEEE 1149.1) — **VERIFIED** (`host/jtag_test.py`; hardware: table above)
 
 The old SPI-loop draft is replaced by a register-based controller (`host/jtag_prog.py`, 87 words). Pins: `3`=TCK, `4`=TMS, `5`=TDI (push-pull), `6`=TDO (input).
 Host TX words (op in `[31:28]`): `1` TMS sequence (`[27:24]` n = 1..15 clocks, `[15:0]` the TMS bits, bit 0 first), `2` SCAN (`[15:0]` bits n = 1..65535,
@@ -339,21 +363,21 @@ half periods 3 and 40, scans of 1..100 bits, all pause states, four random walks
 
 ---
 
-## 5b. Modbus RTU — **VERIFIED** (simulation only, `host/modbus_test.py`)
+## 5b. Modbus RTU — **VERIFIED** (`host/modbus_test.py`; hardware: table above)
 
 UART 8N1 with the CRC-16/MODBUS unit and the 3.5-character silences (`host/modbus_prog.py`). `modbus_tx` (42 words): host words `[N, b0 .. bN−1]` per frame; the
 engine sends the payload, the CRC low byte then high byte, then waits 4 characters (44 bit times). `modbus_rx` (engine 1 in the tests): pushes every received
 byte as a plain word and, after 3.5 characters of silence, one event `EV | ok<<8 | byte_count` (ok = at least 4 bytes and the CRC over the frame incl. its CRC is 0).
 Tested at 115200 and 19200 baud, ±2 % sender baud error, 16-bit-time gaps inside a frame, exact 40-bit-time frame gaps, ten firmware mutants.
 
-## 5c. 1-Wire master — **VERIFIED** (simulation only, `host/onewire_test.py`)
+## 5c. 1-Wire master — **VERIFIED** (`host/onewire_test.py`; not yet on hardware)
 
 Standard speed on pin 2 (open-drain), CRC-8/MAXIM from the CRC unit (`host/onewire_prog.py`, 79 words). TX words `op<<28 | data`: 1 RESET (→ `EV|0x100|presence`),
 2 WRITE byte, 3 READ byte (→ the byte, also fed to the CRC), 4 CRC RESET, 5 CRC CHECK (→ `EV|0x200|ok`). Slot timing is measured on the pad against the
 Maxim windows by the test (reset ≥ 480 µs, write-1 low 1..15 µs, write-0 low 60..120 µs, every slot 60..120 µs) with a device model written from the timing
 rules; Read ROM and Read Scratchpad with a corrupted CRC are detected on chip.
 
-## 5d. CAN 2.0A — **VERIFIED** (simulation only, `host/can_test.py`)
+## 5d. CAN 2.0A — **VERIFIED** (`host/can_test.py`; hardware: table above)
 
 Transmit and receive of 11-bit-identifier data frames on one open-drain pin (pin 0, dominant = 0), `host/can_prog.py` (`can_tx` 153 words, `can_rx` 190 words), any bit
 time (tested at 1 Mbit/s, 500 kbit/s, 200 kbit/s). Every bit-loop iteration is padded to exactly `cpb` clocks (computed by `Asm.arrivals`). The engine does bit
@@ -364,23 +388,35 @@ frame, which is not supported) and drives the ACK slot dominant for good frames.
 about ±0.3 % sender clock error), extended identifiers, monitoring of the data field, bit times under 50 clocks. The test uses a Verilog bus node and a Python bit-level encoder/decoder written from
 the CAN 2.0 rules; frames with stuff bits at every section boundary and behind the CRC are searched for and sent; two engines arbitrate (8 cases); 27 firmware mutants.
 
+## 5e. Other protocols (firmware generator and its test)
+
+| Protocol | Generator (words) | Test |
+|---|---|---|
+| SWD host | `host/swd_prog.py` (161) | `host/swd_test.py` |
+| PS/2 device | `host/ps2_prog.py` (89) | `host/ps2_test.py` |
+| WS2812 LED strip | `host/ws2812_prog.py` (25) | `host/ws2812_test.py` |
+| USB low-speed device | `host/usb_prog.py` (249), host part `host/usb_device_host.py` ([docs/USB_LS_PLAN.md](docs/USB_LS_PLAN.md)) | `host/usb_test.py` |
+| 10BASE-T transmit (40 MHz, shared memory only: longer than 256 words) | `host/eth_prog.py` | `host/eth_test.py` |
+
+The headers of the generator files give the pin map and the FIFO word formats.
+
 ---
 
 ## 6. What the host loader needs
 
 | Capability | Used by | Exists in RTL today |
 |---|---|---|
-| Write 256×32 instruction memory while engine held | all | **yes** — `imem_we/waddr/wdata`, accepted only while `run`=0; over SPI at `base+0x400+4i`, i = 0..255 (simulation; was 64 words at `base+0x100` before the 256x32 macro, see docs/BIGMEM_RESULTS.md) |
+| Write the instruction memory while the engine is held | all | **yes**. Chip build (`SHARED_IMEM`): one 512×32 memory, physical word `w` at `0x0400+4w`, refused inside a running engine's window; each image starts with `REGION` and the host sets the engine's START register (`host/shmem_host.py`). Private-memory build (tests): 256 words per engine at `base+0x400+4i` |
 | Start/stop an engine without resetting FIFOs or memory | all | **yes** — `run` input; SPI `base+0x000` bit 0 |
 | Write `tx_fifo` (32-bit words) | all | yes (`tx_wr_en/tx_wr_data/tx_full`); SPI `base+0x200` |
 | Read `rx_fifo` | SPI, I2C, JTAG, Modbus, 1-Wire, CAN | yes (`rx_rd_en/rx_rd_data/rx_empty`); SPI `base+0x204` |
 | Assert/release reset | all | yes |
 | Read `pc`, `halted`, `fault` | debug | yes; SPI `base+0x000` read |
-| Read back instruction memory | verify after load | **no** (flop memory has no read port for the host; becomes possible with SRAM) |
+| Read back instruction memory | verify after load | **yes** in the chip build, with frame v2, while at least one engine is held |
 | Per-protocol pin idle levels | all | firmware, not host — every program's init block sets them |
 | Claim pads (owner, push-pull / open-drain) | all | **yes** — pin manager, `0x0200+4p`; nothing is driven until claimed; refused while the owner runs |
 | Distinguish data from events in the RX FIFO | SPI abort (future), I2C NACK | **yes** — `PUSHI` codes have bit 26 set; data words are narrower |
 
-Every program above starts at address 0 with its own `CFG` + `DIRx` + idle-level init,
+The listings above are linked for address 0 and start with their own `CFG` + `DIRx` + idle-level init. In the shared memory an image is linked at its load address and gets `REGION` as its first instruction (`host/shmem_host.py`; `host/hw_common.py` does this for the board tests).
 so switching protocol is: stop the engine (`run`=0) → load new words → start it (reset also works). No shared state
 survives between programs except the physical pull-ups.

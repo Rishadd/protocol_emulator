@@ -1,7 +1,8 @@
 # Line coder: the `LINE` opcode (built 2026-10-19)
 
 Status: **RTL built, unit-tested against USB 2.0 and cycle-modelled** (`src/line_coder.v`, `host/line_model.py`, `host/line_coder_test.py`,
-`host/isa_diff_test.py`). A small byte-level serial line transceiver in every engine. It exists because USB low speed (33.33 clocks per bit) is too fast for a firmware
+`host/isa_diff_test.py`). On the DE0-Nano (2026-11-28, `host/hw_features.py`) one engine's coder sent and the other's received inside the FPGA (PC-checked);
+USB itself has not been tried on hardware. A small byte-level serial line transceiver in every engine. It exists because USB low speed (33.33 clocks per bit) is too fast for a firmware
 bit loop that also has to insert and remove stuff bits ([USB_LS_PLAN.md](USB_LS_PLAN.md)); it is **generic, not USB-specific**: NRZI on / off, bit stuffing on / off
 with a programmable run length, a differential pair with an SE0 end of packet, a bit period in clocks with 8 fractional bits.
 
@@ -20,7 +21,7 @@ learn that the host has queued data is `RGET TXF`, which blocks the engine; with
 | lop | Name | Argument (R[rs]) | Effect |
 |---|---|---|---|
 | 0 | CFG | `[2:0]` D+ pin, `[5:3]` D- pin, `[6]` NRZI, `[7]` stuffing, `[10:8]` stuff run length, `[11]` fs | configuration (reset: D+ = pin 0, D- = pin 1, NRZI on, stuffing on, run 6, low speed) |
-| 1 | PERIOD | `[15:0]` bit period in clocks x 256 | reset 0x2155 = 33.332 clocks = 666.6 ns (USB low speed at 50 MHz); minimum 3 clocks per bit (0x0300) |
+| 1 | PERIOD | `[15:0]` bit period in clocks x 256 | reset 0x2155 = 33.332 clocks = 666.6 ns (USB low speed at 50 MHz; at 40 MHz write 0x1AAB, which `usb_prog.py` does); minimum 3 clocks per bit (0x0300) |
 | 2 | TXB | `[7:0]` byte | queue a byte for transmission, LSB first; **stalls while the 2-entry queue is full** |
 | 3 | TXE | - | queue an end of packet: SE0 for 2 bit times, J for 1 bit time, then the driver is released; stalls while full |
 | 4 | RXCTL | `[0]` receiver enable, `[1]` clear the receive flags | |
@@ -82,4 +83,4 @@ A byte arrives every 8 bit times, so 267 clocks are available per byte.
 
 ## 6. Cost
 
-Roughly 150 flip-flops and the logic around them per engine (about 1-1.5k cells), off the ALU critical path (own timers and shifters); the flow run with both engines will give the exact figure.
+Roughly 150 flip-flops and the logic around them per engine (estimate: about 1-1.5k cells), off the ALU critical path (own timers and shifters).

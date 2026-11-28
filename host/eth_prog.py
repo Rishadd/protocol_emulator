@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """10BASE-T transmit firmware for the engine (firmware only, no RTL change). Needs a 40 MHz clock: a Manchester half bit (50 ns) is exactly
-2 clocks. Pin 0 carries the single-ended Manchester stream (TD+); an external inverter or line driver makes TD- (docs/ETHERNET_FEASIBILITY.md).
+2 clocks. Pin 0 carries the single-ended Manchester stream (TD+); an external inverter or line driver makes TD- (docs/TODO.md).
 
 How a symbol gets out in exactly 2 clocks: `OUT1 0` shifts one OSR bit to the pin and takes 1 clock, the next instruction (1 clock) is the
 second half of the symbol while the pin keeps its level. So every symbol is `OUT1 0` plus one other single-clock instruction, and that

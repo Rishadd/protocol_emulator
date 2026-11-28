@@ -1,4 +1,4 @@
-// Pin manager: every pin except the management link can be used by either engine (docs/PIN_MAP_PLAN.md).
+// Pin manager: every pin except the management link can be used by either engine (docs/HOST_INTERFACE.md section 5).
 // Each engine keeps 8 logical pins (the ISA's 3-bit pin fields); this module maps them onto physical pins.
 //
 // Outputs: 15 output-capable physical pins, uio[7:0] (pads with an enable) and uo_out[7:1] (always driven).

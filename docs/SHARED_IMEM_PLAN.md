@@ -1,7 +1,9 @@
 # Shared 512-word instruction memory: design (host interface first)
 
-Status: **design decided 2026-10-19 (defaults confirmed); RTL in progress: imem_shared, OP_REGION, mgmt window and top wiring are written; the chip-level bench, assembler, models and formal proofs are not.** Branch `feat/shared-imem`. Replaces the per-engine 256-word memories only
-when the build defines `SHARED_IMEM`; the default build is unchanged until this is accepted.
+Status (2026-11-29): **built.** The shared memory is on `main`, it is the chip's instruction memory (`SHARED_IMEM`), and it ran on the DE0-Nano on 2026-11-28 (all 512 words written and
+read back; windows, faults and exactly-once access PC-checked). The host side is `host/shmem_host.py`, the register map is in [HOST_INTERFACE.md](HOST_INTERFACE.md), and the formal proofs
+are `formal/imem_shared.sby` and `formal/region_go.sby`. Builds without `SHARED_IMEM` use private per-engine memories (some test suites). Sections 1 to 8 are the design as decided
+on 2026-10-19; **section 9 records where the built chip differs, and wins where they disagree.** Sections 10 to 12 are the build log of 2026-10-19: what they list as missing was built later, and the flow scripts they name have been removed (use `librelane/flow_variant_linux.sh`).
 
 ## 1. Decisions
 
@@ -146,8 +148,7 @@ These refine the design above; the RTL follows them.
 - **Out-of-window fetch and an illegal `OP_REGION` both fault** through the control unit's existing illegal path. A fetch in the
   same clock as `OP_REGION` already sees the new window.
 - **The `0x0300` region register window is removed.** Nothing in the host map writes a window; the host only reads `REGION`.
-- **Not built yet:** the `REGION` read (`0x1008`/`0x2008`), host readback of instruction words, the host-side `load_imem` API,
-  the assembler's origin and 9-bit absolute targets, the models, the formal proofs.
+- At this point the `REGION` read (`0x1008`/`0x2008`), instruction read-back, the host API, the assembler support, the models and the formal proofs were still missing; all were built later.
 - **START register (new, 2026-10-19).** The program counter resets to 0, so an image linked at a nonzero origin could not start.
   Each engine gets a START register at `ENG_BASE + 0x00C` (9 bits). It is written only while the engine is held and is the
   program counter's value at reset. The host writes `START = origin` before RUN (`host/shmem_host.py`, `ShmemHost.start`).
@@ -156,7 +157,7 @@ These refine the design above; the RTL follows them.
   `REGION()`, absolute 9-bit targets; default encodings unchanged), `host/isa_model.py` (SharedImem, `Engine(..., shared=, start=)`,
   OP_REGION, the window trap, bit 8 of jump targets). Tests: `host/shmem_test.py` and the shared selftest in `isa_model.py`.
 
-## 10. Verification status (2026-10-19)
+## 10. Build log: verification on 2026-10-19
 
 - `tb/tb_imem_shared.v` 18/18; `host/isa_model.py` and `host/shmem_test.py` pass; the default build's unit tests and `chip_host_demo` still pass.
 - **`host/shmem_chip_test.py` passes on the full chip RTL** (SimLink(shared=True)): two images at origins 0 and 300 on the two engines
@@ -169,7 +170,7 @@ These refine the design above; the RTL follows them.
   x = 509.6, L-shaped engine fences in `src/floorplan_engines_shared.json`). Open: power-stripe alignment over the 685 um macro and timing.
 - **Not yet:** differential RTL-vs-model test in shared mode, `REGION` read / instruction readback, formal proofs.
 
-## 11. Flow smoke test (2026-10-19, run sh1, to the power grid)
+## 11. Build log: flow smoke test (2026-10-19, run sh1, to the power grid)
 
 `PE=/mnt/c/Data/protocol_emulator_shmem TO=OpenROAD.GeneratePDN bash librelane/flow_variant_wsl.sh sh1 shared` completes: lint, synthesis,
 floorplan with the 2P macro at (509.6, 13.78) FS, macro placement, tap cells, power grid. Problems it found and fixed:
@@ -180,7 +181,7 @@ floorplan with the 2P macro at (509.6, 13.78) FS, macro placement, tap cells, po
 The grid reports PSM-0069 and unconnected macro power pins, exactly as tt13b / tt14b do with the 1P macros (those runs ended with clean DRC and LVS).
 Next: a full run for DRC, LVS, timing, and congestion with the 685 um macro.
 
-## 12. Layout experiments (2026-10-19)
+## 12. Build log: layout experiments (2026-10-19)
 
 | Run | Variant | Fences | Global routing | Outcome |
 |---|---|---|---|---|

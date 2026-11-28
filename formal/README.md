@@ -1,10 +1,10 @@
 # Formal proofs (SymbiYosys)
 
-Unbounded safety proofs (`abc pdr`) of the properties a wrong design could damage hardware or a bus with. Run in WSL with the
-tools in LibreLane's Nix shell:
+Unbounded safety proofs (`abc pdr`) of the properties a wrong design could damage hardware or a bus with. Run on Linux or WSL with
+`sby`, `yosys`, `yices` and `boolector` from the Nix profile:
 
 ```
-bash formal/run_formal_wsl.sh            # every proof: one PASS / FAIL line each
+bash formal/run_formal_linux.sh          # every proof: one PASS / FAIL line each
 python3 formal/formal_mutants.py         # every proof must FAIL on each planted bug (a passing proof of a broken design proves nothing)
 ```
 
@@ -20,7 +20,7 @@ open-drain pad is never driven high**, for any SPI input and any program.
 
 No SMT solver is installed (only the `abc` engines), so there are no cover traces yet.
 
-## Shared instruction memory (branch shared/on-v2, built with SHARED_IMEM)
+## Shared instruction memory (built with SHARED_IMEM)
 
 | Proof | Statement |
 |---|---|
@@ -32,7 +32,7 @@ No SMT solver is installed (only the `abc` engines), so there are no cover trace
 The memory macro is replaced by `sram2p_free.v` (arbitrary read data), the environment is otherwise free (any run / fetch / host write sequence).
 `imem_shared` exports the macro's write strobes and addresses (`m_wa m_wb m_aa m_ab`) for these properties: Yosys does not resolve hierarchical references into a submodule.
 Run on Linux: `bash formal/run_formal_linux.sh` (sby, yosys, yices, boolector from the Nix profile); mutants: `python3 formal/formal_mutants.py imem_shared region_go`
-(13 planted bugs, 13 caught). Total: 6 proofs.
+(13 planted bugs, 13 caught). With the four above: 6 proofs; three more follow below.
 
 ## Small blocks (added 2026-11-12)
 

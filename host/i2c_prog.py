@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""I2C master firmware generator for the protocol engine (docs/I2C_PLAN.md §6.3).
+"""I2C master firmware generator for the protocol engine (instructions.md section 4).
 
 Pins: 6 = SDA, 7 = SCL. The host claims both pads for the engine as OPEN-DRAIN (pin manager), so
 SETH / OUT1 1 release a line and SETLO / OUT1 0 pull it low.
@@ -151,7 +151,7 @@ if __name__ == "__main__":
 
 
 # =========================================================================================================== slave
-# I2C slave (target), 7-bit address, written for the register / ALU extension (docs/ALU_CRC_I2CSLAVE_PLAN.md section 5).
+# I2C slave (target), 7-bit address, written for the register / ALU extension (instructions.md section 5).
 # Pins as the master: 6 = SDA, 7 = SCL, claimed open-drain. The firmware has no timing parameters: it follows the bus.
 #
 # Host interface

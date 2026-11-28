@@ -1,6 +1,7 @@
 # Running below 50 MHz: what changes and how to adjust
 
-Written 2026-10-20 while the shared-memory layout (sh4: slow corner 21.45 ns, about 46.6 MHz) is being tuned. Short answer: **nothing breaks;
+Written 2026-10-20 while the shared-memory layout (sh4: slow corner 21.45 ns, about 46.6 MHz) was being tuned. **Since decided: the submission clock is 40 MHz** (section 7), and the
+whole chip ran on the DE0-Nano at 40 MHz on 2026-11-28 ([HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md)). Short answer: **nothing breaks;
 every time in seconds is rescaled, every count in clocks stays.**
 
 ## 1. Principle
@@ -54,7 +55,7 @@ targets (a UART baud, an I2C speed) are met by choosing a different clock count.
 - **USB low speed:** 31 clocks per bit at 46.6 MHz. The turnaround window (2 to 7.5 bit times = 62 to 233 clocks) holds the same number of instructions
   more easily at 50 MHz, but the packet-shuttle firmware needs a fraction of it either way.
 - **Easier at 40 MHz:** 10BASE-T. At 40 MHz a Manchester half bit is exactly 2 clocks (line coder in Manchester mode, no 2.5-clock jitter); at 50 MHz it is
-  2.5 clocks, a 10 ns pattern jitter, far above the few ns of transmit jitter the standard allows (to be checked against the text in the feasibility study). See [ETHERNET_FEASIBILITY.md](ETHERNET_FEASIBILITY.md).
+  2.5 clocks, a 10 ns pattern jitter, far above the few ns of transmit jitter the standard allows.
 
 ## 6. Recommendation
 
@@ -74,7 +75,8 @@ What 40 MHz needed, all in host-side files (no RTL change):
 - **Firmware tables** that count clocks per microsecond or per bit now follow the clock: WS2812 pulse widths, 1-Wire slots, PS/2 timings, I2C delays, Modbus and UART clocks per bit
   (115200 baud = 347 clocks per bit at 40 MHz, 0.06 % off; 434 at 50 MHz).
 - **Suites that start the simulator themselves** (I2C, line coder, host bridge) did not pass the clock to the testbench and so simulated 50 MHz while checking 40 MHz numbers; they now do.
-  An earlier, partial 40 MHz run on 2026-11-12 therefore proved less than it seemed; the results in `results/regression_2026-11-12_40mhz/` are from the corrected harness.
+  An earlier, partial 40 MHz run on 2026-11-12 therefore proved less than it seemed. The logs of the 40 MHz runs were removed in the 2026-11-29 cleanup (they had failures and were
+  never committed); **no clean full regression at 40 MHz is on record.**
 - Suites that only count clocks (SPI engine tests, management-link stress, instruction-level differential tests) are independent of the clock by construction.
 - The 10BASE-T transmit firmware needs 40 MHz (a half bit is exactly 2 clocks) and sets its own clock in `host/eth_test.py`.
 - The management SPI link needs SCLK phases of at least 8 system clocks: at 40 MHz SCLK must stay at or below 2.5 MHz.

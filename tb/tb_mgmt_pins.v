@@ -92,7 +92,7 @@ module tb_mgmt_pins;
         frame(OP_WR, 16'h0208, 32'd2); frame(OP_RD, 16'h0208, 0);
         `CHECK(rd == 32'd2 && st[6] == 0, "pad of a held engine can be handed to engine 1")
 
-        // ---- remapping, uo_out, input select, HOLD, IRQ and debug views (docs/PIN_MAP_PLAN.md)
+        // ---- remapping, uo_out, input select, HOLD, IRQ and debug views (docs/HOST_INTERFACE.md section 5)
         chip_reset;
         // engine 0: logical pin 0 = output high (-> pad 5 via remap, and uo_out[4]), logical pin 1 = input read into the RX FIFO
         prog[0] = I(`OP_DIRO, 0);  prog[1] = I(`OP_SETH, 0);  prog[2] = I(`OP_HALT, 0);

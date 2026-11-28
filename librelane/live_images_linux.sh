@@ -2,10 +2,11 @@
 # Live images while flow runs are going: after every new step of each run, render the new stage (render_stages.py, incremental),
 # draw the module maps once global / detailed placement exist (module_map.py), and rewrite the run's index.html (reloads itself every
 # 60 s, shows the current step and the routing progress). Also writes <results>/index.html with one line per run.
-# Usage (in WSL): bash librelane/live_images_wsl.sh "<tag>=<title>" ...      e.g. "tt9b=pipelined CRC, fixed floorplan"
+# Usage: bash librelane/live_images_linux.sh "<tag>=<title>" ...      e.g. "sh10=shared memory"      (RES=<dir> sets the output folder, default ~/pe_images)
 # Stops when every listed run has finished and its last images are made.
 P=${P:-$(cd "$(dirname "$0")/.." && pwd)}
-RES=${RES:-$P/results/shared_2026-10-20}
+RES=${RES:-$HOME/pe_images}
+mkdir -p "$RES"
 PDK=${TT_PDK_ROOT:-$HOME/pdk_tt}/ihp-sg13cmos5l
 declare -A TITLE SEEN DONE
 TAGS=()

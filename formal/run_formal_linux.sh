@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run SymbiYosys proofs on native Linux with sby / yosys / abc / yices / boolector from the Nix profile (nix profile add nixpkgs#sby nixpkgs#yices nixpkgs#boolector). Usage: bash formal/run_formal_wsl.sh [name.sby ...]
+# Run SymbiYosys proofs on native Linux with sby / yosys / abc / yices / boolector from the Nix profile (nix profile add nixpkgs#sby nixpkgs#yices nixpkgs#boolector). Usage: bash formal/run_formal_linux.sh [name.sby ...]
 # Each proof prints one line "PASS name" / "FAIL name"; work directories go to ~/formal_work (not into the repo).
 # SRC_DIR=<dir> runs the proofs against another copy of src/ (used by formal/formal_mutants.py for broken designs).
 F=$(cd "$(dirname "$0")" && pwd)

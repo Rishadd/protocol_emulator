@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cycle-accurate model of one protocol engine, written from the instruction table (instructions.md section 1 and
-docs/ALU_CRC_I2CSLAVE_PLAN.md 3.1), not from the RTL: every instruction is executed as a whole with its documented effect and
+instructions.md section 1), not from the RTL: every instruction is executed as a whole with its documented effect and
 cycle count. Used for differential testing against src/engine_top.v (host/isa_diff_test.py) and as the golden model for firmware.
 CRC instructions are executed by the CRC unit one clock after the instruction (in order); RGET CRC directly after a CRC instruction
 waits one clock (instructions.md, CRC timing).

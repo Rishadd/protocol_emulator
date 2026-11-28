@@ -11,14 +11,14 @@ Everything marked *(proposal)* is a suggestion, not a decision.
 | Host library `host/chip_host.py`, guided tour `chip_host_demo.py` | built, runs against the RTL in simulation |
 | Hardware link: Raspberry Pi Pico as a dumb SPI master (`host/pico_bridge.py`) + PC side `host/serial_link.py` | **run on hardware 2026-11-28** against an echo design on the DE0-Nano, 1 MHz, no wrong reply (section 1.2) |
 | First FPGA checks `host/fpga_bringup.py` (alive, ID, scratch register, counting programs, blink) | **pass on the DE0-Nano, 2026-11-28** (section 1.3); `host/hw_test_chip.py` goes further |
-| Quartus projects `quartus/*.qpf` | **`quartus/chip_pico` = the whole chip for this bench** (section 1.3); link tests `io_loop`, `spi_link`, `spi_multi`; UART designs; `pe_chip` = older whole-chip project (50 MHz, no analyser, GPIO_2 header; not usable as it stands, section 1.3) |
-| Pico MicroPython library `pe_chip` (TODO F2) | not written |
+| Quartus projects | **`quartus/chip_pico` = the whole chip for this bench** (section 1.3); `chip_pico_slow` = the same with 1 MHz SignalTap sampling; link tests `io_loop`, `spi_link`, `spi_multi`; older UART demo projects |
+| Pico MicroPython host library (a library running on the Pico itself) | not written; the PC drives the chip through the bridge |
 | Silicon | none until the shuttle returns (March 2027 at the earliest) |
 
 ### 1.1 Bench setup (as wired on 2026-11-28)
 
 DE0-Nano GPIO-1 header (JP2), Raspberry Pi Pico 2 W (MicroPython 1.29, `COM7` on the Windows machine). Pin numbers checked against Terasic's manual
-(`docs/de0_nano_manual.pdf`, Figure 3-8 and Table 3-7). 3.3 V signals only.
+(Terasic's DE0-Nano user manual, Figure 3-8 and Table 3-7; a local copy `docs/de0_nano_manual.pdf` is not in the repository). 3.3 V signals only.
 
 | Pico | Wire | JP2 pin | FPGA pin | Signal |
 |---|---|---|---|---|
@@ -40,7 +40,7 @@ All of them use their own small FPGA design, **not the chip**. Details and logs:
 | PC to Pico bridge to FPGA, 1 MHz | `quartus/spi_multi`, `host/hw_test_bridge.py` | pass, 49,142 frames; 12-byte round trip about 1.4 ms. A non-hex line stopped the bridge: fixed and retested the same day (it answers `E <reason>`) |
 
 **Rules for the bench.** Load the matching FPGA design before running a Pico script: `pico_io_loop.py` drives GP16, which every SPI design (and the chip)
-drives as MISO: **never run it with `chip_pico` loaded**. Since 2026-11-28 the Pico's `main.py` is the bridge (the LED blink it replaced is `pico/main.py`); any `mpremote` command stops it, and
+drives as MISO: **never run it with `chip_pico` loaded**. Since 2026-11-28 the Pico's `main.py` is the bridge; any `mpremote` command stops it, and
 `python -m mpremote connect COM7 reset` starts it again. FPGA programming over JTAG is lost at power-off.
 
 ### 1.3 The whole chip on the DE0-Nano (H1, 2026-11-28)
@@ -58,8 +58,8 @@ LEDs: 0 IRQ, 1 FPGA heartbeat, 2 chip heartbeat, 3 management error, 4/5 engine 
 | `hw_test_chip.py --port COM7`, three runs | pass; all 512 memory words both ways, memory access beside a running engine, 50 two-engine rounds per run, chip clock 40.03 to 40.06 MHz, logic-analyser level widths exact to the clock |
 
 Needed to get there: `src/fpga/sram2p_fpga.v` rewritten so that Quartus 20.1 puts the instruction memory into block RAM (before, it built it from
-registers: 50,371 logic elements on a 22,320 device, so `pe_chip` could not have fitted). `pe_chip.qsf` also still assigns PIN_F16, which the fitter
-reserves (nCEO), and leaves the HOLD input floating.
+registers: 50,371 logic elements on a 22,320 device). The older whole-chip project `pe_chip` (50 MHz, no analyser, GPIO_2 header; it also assigned PIN_F16, which the
+fitter reserves, and left HOLD floating) was never usable and was removed on 2026-11-29.
 
 **Open:**
 - **Damaged frames, cause unknown.** In the first board runs the management error flag stopped a test while it was loading a program. The chip had counted
@@ -87,7 +87,7 @@ shows only what crossed the link. It does not measure the wires; SignalTap does.
 | Stage | Content (transmit only) |
 |---|---|
 | 0 | SignalTap can be trusted (done, below) |
-| 1 | UART, Modbus RTU, WS2812, SPI master (4 modes) |
+| 1 | UART, Modbus RTU, WS2812, SPI master (4 modes) (done) |
 | 2 | JTAG, SWD, I2C master and SMBus (done) |
 | 3 | 1-Wire, PS/2 device, CAN |
 | 4 | 10BASE-T transmit |
@@ -175,7 +175,7 @@ answering once during a long run (cause unknown); `hw_link.py` now restarts it a
 
 ## 3. Protocol tests on the FPGA (H2); the same list is reused on silicon (S1)
 
-Pass criteria come from the simulation suites, so a hardware result can be compared line by line with `docs/TEST_RESULTS.md`.
+Pass criteria come from the simulation suites (`host/*_test.py`). This section is the plan for tests with **real external peers**; none has been done yet (sections 1.4 and 1.5 used no external device).
 Peers marked "board" are on the DE0-Nano itself according to Terasic's board description (verify on your board).
 
 | Protocol | Peer | What to check | Pass criterion |
@@ -202,7 +202,7 @@ Instruments: a logic analyser with at least 100 MS/s and 8 channels (the 40 MHz 
 
 ## 4. Test harness and records
 
-- Every hardware test is a Python script in `host/` that uses `ChipHost` over `SerialLink` (same code as in simulation, only the link object differs), so a test that passes in simulation can be run unchanged. *(proposal: `host/hw_test_<protocol>.py`, one per row of section 3)*
+- Every hardware test is a Python script in `host/` that uses `ChipHost` over `SerialLink` (same code as in simulation, only the link object differs), so a test that passes in simulation can be run unchanged. (The tests built on 2026-11-28 are the `host/hw_*.py` scripts of sections 1.3 to 1.5.)
 - Each run writes a short text record under `results/hardware/<date>_<board>/` with: board, clock, commit hash, peer, pass/fail per case, and the analyser screenshot name.
 - Failures are first reproduced in simulation (`PROTO_FCLK=...` regression) before the RTL or firmware is touched. RTL changes are frozen after 2026-12-13; firmware (the generators in `host/*_prog.py`) can still change.
 

@@ -1,7 +1,7 @@
 # Code guide: how the whole project works, file by file
 
 Read this first when you need to know what the code does. It follows one program from the PC to a pin. Everything here was read from the source in
-`src/` and `host/`; where a detail lives in another document the link is given. Last checked against the source on 2026-10-30.
+`src/` and `host/`; where a detail lives in another document the link is given. Last updated 2026-11-29.
 
 ## 1. The idea in one paragraph
 
@@ -36,6 +36,7 @@ Pin map (also in the file header): `ui_in[0]` SCLK, `ui_in[1]` MOSI, `ui_in[2]` 
 `ui_in[4]` trigger in, `ui_in[7:5]` debug view select, `uo_out[1]` IRQ. Logical pin *i* of an engine is `uio[i]` until `pin_mgr` is told otherwise.
 
 Compile-time switches: `SHARED_IMEM` (shared memory; the chip build), `LA` (logic analyser), `SYNTHESIS` (hide simulation helpers), `FORMAL` (extra ports for proofs).
+`src/config.json` on `main` defines `SHARED_IMEM`; the submission branch `submit/8x4-la-40mhz` and the FPGA build (`quartus/chip_pico`) define `SHARED_IMEM` and `LA`.
 Without `SHARED_IMEM` each engine owns a private 256-word memory (`instr_mem.v`); this older variant is kept because the unit testbenches and protocol suites A-D use it.
 
 ## 3. One engine: `src/engine_top.v`
@@ -93,7 +94,7 @@ need address bit 8, which is operand bit 11 (done by the assembler / `fw_layout.
 
 ## 5. Management link: `src/spi_slave.v`, `src/mgmt.v`
 
-SPI mode 0, MSB first, full duplex, CS_N low for the whole frame. SCLK high and low phases >= 8 system clocks, CS_N setup/hold >= 4 (keep the host SPI clock <= 3 MHz at 50 MHz).
+SPI mode 0, MSB first, full duplex, CS_N low for the whole frame. SCLK high and low phases >= 8 system clocks, CS_N setup/hold >= 4 (keep the host SPI clock <= 2.5 MHz at 40 MHz).
 Two frame types, chosen by bit 7 of the first byte:
 * **v1** (7 bytes, simple): `op(0x01 write / 0x02 read), address(2, big endian), data(4)`. The reply's first byte is STATUS (bit 7 = alive, 6 = err, 5:4 RUN, 3:2 TX full, 1:0 RX has data).
 * **v2** (12 bytes, little endian, CRC-16, sequence numbers, results pipelined, retry-safe): described in the header of `mgmt.v` and `docs/HOST_INTERFACE.md`.
@@ -110,7 +111,8 @@ Each engine has 8 logical pins. For each output pad: an *owner* (none / engine 0
 ## 7. Logic analyser: `src/la_block.v`, `src/la_unit.v`
 16 channels (13 input pins, RUN of both engines, OR of the engines' trigger lines), a ring buffer in a macro, trigger types manual / pattern / rising / falling / software, capture in change mode or sample mode.
 `la_unit.v` is the state machine; `host/la_model.py` is its Python twin and the two are compared clock for clock. Registers are at `0x0300..0x0320`. The buffer is a second instance of the 2-port macro (only port A, words 0..255 used).
-Not built yet (docs/DEBUG_LA_PLAN.md phases 4-8): engine halt / single-step / breakpoints, protocol sniffers, the capture tool `la_capture.py` with GTKWave output.
+`host/la_host.py` drives it and `host/la_capture.py` writes a VCD file for GTKWave.
+Not built (DEBUG_LA_PLAN.md phases 4 to 6): engine halt / single-step / breakpoints, protocol sniffers, and the analyser's formal proofs.
 
 ## 8. The Python side (`host/`)
 
@@ -120,22 +122,41 @@ Not built yet (docs/DEBUG_LA_PLAN.md phases 4-8): engine halt / single-step / br
 | model | `isa_model.py`, `crc_model.py`, `line_model.py`, `la_model.py`, `can_model.py`, `bus_model.py` | Python reference of the processor and of the units; the other side of each wire |
 | drive the chip | `chip_host.py` (`ChipHost`: frames, FIFOs, pins; `SimLink`: the RTL in Icarus), `shmem_host.py` (placing images), `serial_link.py` + `pico_bridge.py` (real hardware) | |
 | test | `*_test.py`, `isa_diff*.py`, `*_mutants.py`, `mutation.py`, `workload.py`, `uart_*workload.py`, `mgmt_*`, `regress.py` | see section 9 |
-| bring-up | `fpga_bringup.py` | first checks on the board or in simulation |
+| bring-up | `fpga_bringup.py`, `hw_test_chip.py` | first and deeper checks, on the board or in simulation |
+| board tests | `hw_stage0.py`, `hw_stage1.py`, `hw_stage2.py`, `hw_slow.py`, `hw_spot.py` (SignalTap), `hw_features.py` (PC-checked), `hw_common.py`, `hw_link.py`, `hw_run_suite.py`, `stap.py` | see section 10 |
+| live view | `link_monitor.py`, `chip_state.py`, `dashboard.html` | the chip on the board in a web browser |
 
 ## 9. How it is verified (all run by `python3 host/regress.py`)
 1. **Unit testbenches** (`tb/tb_*.v`, run by `run_tests.sh`): one per block.
 2. **Differential test**: random instruction streams run on the RTL and on `isa_model.py`; every register, pin and PC must match.
 3. **Protocol suites**: the firmware talks to a Python or Verilog model of the other side (`tb/peer_*.v`); cycle-exact comparison against a reference waveform.
 4. **Chip level**: the same suites again through the management SPI only (`PROTO_CHIP=1`), with pins remapped at random, with firmware relocated, and from the shared memory.
-5. **Mutation tests**: bugs are planted in RTL or firmware; the tests must catch every one (`*_mutants.py` print "caught N/N").
-6. **Formal proofs** (`formal/*.sby`): FIFO, engine, management, pin manager, shared memory windows.
+5. **Mutation tests**: bugs are planted in RTL or firmware; the tests must catch every one (`*_mutants.py` print "caught N/N"; `rtl_mutate.py` plants them automatically).
+6. **Formal proofs** (`formal/*.sby`, nine, run by `formal/run_formal_linux.sh`, not by `regress.py`): FIFO, engine, management, pin manager, shared-memory windows, REGION gating, delay counter, loop counter, program counter.
 7. **Layout checks**: LibreLane flow, DRC, LVS, antenna, timing in three corners, Tiny Tapeout precheck.
 
-## 10. Hardware bring-up on the DE0-Nano
+`regress.py` has 72 suites in phases A to F. The last run in which every suite passed is from 2026-10-30 (70 suites then); the code has changed since.
 
-`src/fpga/de0_nano_chip_top.v` puts the whole chip on the board: 50 MHz oscillator directly, `src/fpga/sram2p_fpga.v` replaces the SRAM macro with block RAM, KEY0 is reset.
-Header GPIO_2 (pin numbers are in `quartus/pe_chip.qsf`, from Terasic's manual): inputs `GPIO_2_IN[0..2]` = SCLK, MOSI, CS_N; `GPIO_2[0]` = MISO; `GPIO_2[8:1]` = `uio[7:0]`;
-`GPIO_2[9]` = IRQ; `GPIO_2[10]` = HOLD in; `GPIO_2[11]` = trigger in; `GPIO_2[12]` = debug select bit 0. LEDs show IRQ, a heartbeat and the debug view.
-Steps: (1) open `quartus/pe_chip.qpf`, compile, program; (2) wire a Pico: GP18 SCK, GP19 MOSI, GP16 MISO, GP17 CS to the three inputs and MISO, common ground, 3.3 V only; copy `host/pico_bridge.py` to the Pico as `main.py`;
-(3) `pip install pyserial`; `python3 host/fpga_bringup.py --port /dev/ttyACM0`. The same script with `--sim` runs the identical design in simulation.
-**State 2026-11-28:** the chip runs on the board through the Pico bridge, with **`quartus/chip_pico`** (`src/fpga/de0_nano_pico_top.v`, 40 MHz PLL, logic analyser): build and program that, then `fpga_bringup.py --port COM7` and `hw_test_chip.py --port COM7`; `link_monitor.py` is the live dashboard (`chip_state.py`, `dashboard.html`); SignalTap from Python is `stap.py`, checked by `hw_stage0.py`. Board tests: `hw_features.py` (all features), `hw_stage1.py`, `hw_stage2.py`, `hw_slow.py`, `hw_spot.py`; `hw_common.py` runs any program on either engine; `hw_link.py` is the board version of `SimLink` (JTAG test controls), used by `hw_run_suite.py`. The bench is wired to the GPIO-1 header, not GPIO_2 as above; see [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) section 1.1. `pe_chip` (the wrapper described above) has not run on the board and is not usable as it stands (HARDWARE_TEST_PLAN.md 1.3).
+## 10. The chip on the DE0-Nano (runs since 2026-11-28)
+
+Project `quartus/chip_pico`, top `src/fpga/de0_nano_pico_top.v`: the chip unchanged, built with `SHARED_IMEM` and `LA`; a PLL (`pll40.v`) makes 40 MHz; `src/fpga/sram2p_fpga.v` replaces the SRAM
+macro with block RAM; KEY0 is reset. A Raspberry Pi Pico running `host/pico_bridge.py` is the SPI master. Wiring and pins: [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) section 1.1.
+
+Steps: (1) compile `quartus/chip_pico` and program the board; (2) wire the Pico (3.3 V only) and save `host/pico_bridge.py` on it as `main.py`; (3) `pip install pyserial`, then
+`python host/fpga_bringup.py --port COM7` and `python host/hw_test_chip.py --port COM7`. Both also run with `--sim`.
+
+| Script | What it does |
+|---|---|
+| `link_monitor.py` (`chip_state.py`, `dashboard.html`) | live view in a browser |
+| `stap.py` | SignalTap captures from Python |
+| `hw_stage0.py` | checks that SignalTap captures can be trusted |
+| `hw_stage1.py`, `hw_stage2.py` | protocol transmit tests judged by SignalTap |
+| `hw_slow.py` | slow and long transmissions (second image, `quartus/chip_pico_slow`) |
+| `hw_features.py` | every chip feature, PC-checked, with test wires inside the FPGA (`hw_link.py`) |
+| `hw_spot.py` | SignalTap spot checks of features |
+| `hw_common.py` | runs any protocol program on either engine |
+| `hw_run_suite.py` | runs a simulation suite on the board |
+
+Results and what is still open: [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) sections 1.3 to 1.5.
+The older wrapper `src/fpga/de0_nano_chip_top.v` (50 MHz, no analyser, GPIO_2 header) has not run on the board and has no Quartus project any more; it is kept because
+`SimLink(fpga=True)` in `chip_host.py` still compiles it.

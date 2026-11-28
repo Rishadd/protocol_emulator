@@ -1,4 +1,4 @@
-// Tiny Tapeout top (template ports). Pin use (docs/PIN_MAP_PLAN.md):
+// Tiny Tapeout top (template ports). Pin use (docs/HOST_INTERFACE.md section 5):
 //   fixed:    ui_in[0] SCLK, ui_in[1] MOSI, ui_in[2] CS_N (management SPI, mode 0), uo_out[0] MISO
 //   remappable through pin_mgr (management window 0x0200), defaults after reset:
 //     uio[7:0]     protocol pads, logical pin i = uio[i] for both engines, not driven until claimed

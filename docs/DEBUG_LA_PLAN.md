@@ -1,8 +1,10 @@
 # Logic analyser, protocol sniffer and engine debug: implementation and verification plan
 
-Status: **planned, revised 2026-10-20** for the shared 512-word instruction memory as the base of the chip (decision 2026-10-20). Starts after the shared-memory
-software ([SHARED_IMEM_SOFTWARE_PLAN.md](SHARED_IMEM_SOFTWARE_PLAN.md)) is done, because the sniffer firmware is an image loaded through that host layer.
-Part of the plan to 2026-12-30 ([EXECUTION_PLAN.md](EXECUTION_PLAN.md)); builds on the pin mapping of [PIN_MAP_PLAN.md](PIN_MAP_PLAN.md).
+Status (2026-11-29): **the logic analyser is built** (phases 1 to 3 and the host tool `host/la_capture.py`, which writes a VCD file). It is built in with `-DLA`, and the submission branch
+`submit/8x4-la-40mhz` includes it in the layout; the layout settings on `main` do not. On the DE0-Nano (2026-11-28) it was tested through the management link, and its captures showed the same
+changes at the same clock distances as SignalTap. **Not built:** engine debug (phase 4), protocol sniffers (phase 5), and the formal proofs and chip-level mutants of phase 6.
+The sections below are the plan as written on 2026-10-20. Where it differs from what was built: the buffer is a **second 2P 512x32 macro** (port A, words 0..255), not the 1P macro of D2;
+the register map is in the header of `src/la_block.v`. The design builds on the shared instruction memory ([SHARED_IMEM_PLAN.md](SHARED_IMEM_PLAN.md)) and the pin manager (`src/pin_mgr.v`).
 
 ## 1. Goal and scope
 
@@ -97,7 +99,7 @@ The exact behaviour (word formats, overflow word, trigger and post-trigger rules
 |---|---|
 | End of each phase | `memory.md` (result, numbers, problems); this page's status |
 | Phase 3 | `instructions.md` (opcode 30), architecture ISA rows, `HOST_INTERFACE.md` (new window) |
-| Phase 7 | `TEST_RESULTS.md`, `TT_FLOW_RESULTS.md`, area table |
+| Phase 7 | area table, `memory.md` |
 | Phase 8 | `README.md`, `docs/LA_RESULTS.md` |
 
 ## 10. Cost and risks
@@ -106,7 +108,7 @@ The exact behaviour (word formats, overflow word, trigger and post-trigger rules
 |---|---|
 | A third macro in a floorplan that already has the 685 um shared macro | place it top centre, whole stripe pitches, 17 um halo (rules from tt8b / tt9b); keep the flip-flop buffer as fallback |
 | Timing: the capture unit adds load on the synchronised pins | it taps after the synchroniser, no fan-out into the fetch loop (D1); check in the flow run |
-| Schedule: Phases 2-5 are about three weeks | checkpoint Nov 29: if behind, cut to sniffer + engine debug + a flip-flop buffer, keep the RTL freeze on Dec 13 |
+| Schedule: phases 4 and 5 are still open | keep the RTL freeze on Dec 13 |
 | GitHub build time (6 h limit) as the design grows | the sh4 flow took about 1.5 h; watch it |
 
 Cost: capture unit about 2-3k cells plus the 256x32 macro (about 50k um2; utilisation about 42 % to about 47 %), engine debug about 1-2k cells.

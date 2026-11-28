@@ -1,6 +1,6 @@
 #!/bin/bash
 # Annotated placement of a run step (librelane/module_map.py): module-coloured map + module/engine regions over the KLayout picture.
-# Usage: bash librelane/module_map_wsl.sh <tag> <images dir (WSL path), made by render_wsl.sh> [step, default detailedplacement] [title]
+# Usage: bash librelane/module_map_shared_linux.sh <tag> <images dir, made by render_stages.py> [step, default detailedplacement] [title]
 TAG=$1; OUT=$2; STEP=${3:-detailedplacement}; TITLE=${4:-$TAG}
 WORK=${WORK:-$HOME/pe_$TAG}
 D=$(ls -d $WORK/runs/$TAG/*-openroad-$STEP | tail -n 1)

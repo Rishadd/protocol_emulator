@@ -1,3 +1,4 @@
+// Older wrapper: not used on the bench (see de0_nano_pico_top.v) and without a Quartus project; chip_host.py SimLink(fpga=True) still compiles it.
 // DE0-Nano top for the whole protocol-emulator chip (tt_um_protocol_emulator, shared 512-word memory, no logic analyser).
 // A host (Raspberry Pi Pico, docs/HOST_INTERFACE.md) talks to it over the management SPI; the protocol pads are on the GPIO_2 header.
 //   GPIO_2_IN[0] = SCLK, GPIO_2_IN[1] = MOSI, GPIO_2_IN[2] = CS_N      (inputs)      -> chip ui_in[0..2]

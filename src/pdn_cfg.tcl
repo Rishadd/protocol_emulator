@@ -12,7 +12,7 @@
 #    x position in src/config.json, every stripe over the macro overlaps a column of the same net (VPWR on VDD!/
 #    VDDARRAY!, VGND on VSS!). Same-layer overlap = electrical connection. PDN_SKIPTRIM keeps the stripes from being
 #    cut at the macro.
-# Pitch/offset must be kept consistent with the macro instance locations (see docs/TT_FLOW_RESULTS.md).
+# Pitch/offset must be kept consistent with the macro instance locations (see memory.md B8).
 
 source $::env(SCRIPTS_DIR)/openroad/common/set_global_connections.tcl
 set_global_connections

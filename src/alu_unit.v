@@ -1,4 +1,4 @@
-// Register file (8 x 32), ALU and flags {Z, N, C}. Instruction operand layouts (docs/ALU_CRC_I2CSLAVE_PLAN.md 3.1):
+// Register file (8 x 32), ALU and flags {Z, N, C}. Instruction operand layouts (instructions.md section 1):
 //   ALU : [26:23] func, [22:20] rd, [19:17] rs, [16] use_imm, [15:0] imm16     R[rd] <- R[rd] func src, src = use_imm ? imm16 : R[rs]
 //   LDI : [26:24] rd, [23:0] imm24                                              R[rd] <- imm24 (zero-extended)
 //   RGET: [2:0] rd                                                              R[rd] <- rget_data (chosen by the engine)

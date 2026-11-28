@@ -41,7 +41,7 @@ set_location_assignment PIN_P16 -to mgmt_cs_n
 set_location_assignment PIN_N16 -to mgmt_sclk
 set_location_assignment PIN_K16 -to mgmt_mosi
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to mgmt_cs_n
-# protocol pads and IRQ: the FPGA pins of quartus/pe_chip.qsf gpio2[8:1]; IRQ on PIN_F14 (pe_chip used F16, which the fitter refuses here) (2x13 header; check positions in the manual before wiring a peer)
+# protocol pads and IRQ: 2x13 header pins from Terasic's manual; IRQ on PIN_F14 (the fitter refuses F16 here) (2x13 header; check positions in the manual before wiring a peer)
 set_location_assignment PIN_B16 -to pad[0]
 set_instance_assignment -name WEAK_PULL_UP_RESISTOR ON -to pad[0]
 set_location_assignment PIN_C14 -to pad[1]

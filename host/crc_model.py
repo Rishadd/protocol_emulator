@@ -11,7 +11,7 @@ The models in CATALOGUE come with the published check value for the ASCII string
 parametrised CRC algorithms). They are *not* derived from the RTL. `python host/crc_model.py` checks every model against its
 check value and against zlib.crc32 / binascii.crc_hqx, and runs the unit-config word helpers.
 
-Config words for the CRC instruction (docs/ALU_CRC_I2CSLAVE_PLAN.md section 3.1):
+Config words for the CRC instruction (instructions.md section 1):
   FMT = (width-1) | refin << 5 | refout << 6 ; POLY, INIT, XOROUT are written as plain values.
 """
 import binascii

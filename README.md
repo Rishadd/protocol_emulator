@@ -13,8 +13,8 @@ The 8x4 tile die is approved, and the chip to submit is the 8x4 version with the
 |---|---|
 | Chip | two identical engines (31 opcodes 0-30, opcode 31 is the trap word; 8 x 32-bit registers, ALU, CRC unit, line coder) fetching from **one shared 512-word x 32 2-port SRAM macro** (`imem_shared.v`), pin manager (ownership, remap, open-drain, input select, HOLD, IRQ, debug views), SPI management link (frame v1 and v2 with CRC-16), on-chip logic analyser (`-DLA`) |
 | Protocols (firmware) | UART, SPI master + slave, I2C master + slave, SMBus PEC, Modbus RTU, 1-Wire, JTAG, CAN 2.0A, USB low speed (device), WS2812, PS/2, SWD, 10BASE-T transmit |
-| FPGA hardware (2026-11-28) | DE0-Nano + Raspberry Pi Pico 2 W, whole chip with `SHARED_IMEM` and `LA` at 40 MHz. Transmit tests: stage 1 (UART, Modbus, WS2812, SPI master) 19/19; stage 2 (JTAG, SWD, I2C, SMBus, both engines) 136/136; slow and long transmissions 16/16; SignalTap spot checks 10/10. Chip features, checked by the PC: 264/264. Records: [results/hardware/](results/hardware/), [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md) |
-| Simulation | The last complete full regression in which every suite passed is from 2026-10-30 (70 of 70, [summary](results/regression_2026-10-30/summary.md)). **The code has changed since, and a clean full run has not been repeated.** The 22 RTL unit testbenches of `run_tests.sh` passed on 2026-11-29. Known failure recorded on 2026-11-28: `mgmt_v2_test` on the shared-memory chip passes 228 of 236 checks (the suite loads programs the old per-engine way, see [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md) 1.5) |
+| FPGA hardware (2026-11-28) | DE0-Nano + Raspberry Pi Pico 2 W, whole chip with `SHARED_IMEM` and `LA` at 40 MHz. Transmit tests: stage 1 (UART, Modbus, WS2812, SPI master) 19/19; stage 2 (JTAG, SWD, I2C, SMBus, both engines) 136/136; slow and long transmissions 16/16; SignalTap spot checks 10/10. Chip features, checked by the PC: 264/264. No external protocol device was attached. Records: [results/hardware/](results/hardware/), [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md) |
+| Simulation | The last complete full regression in which every suite passed is from 2026-10-30 (70 of 70, [summary](results/regression_2026-10-30/summary.md)). **The code has changed since, and a clean full run has not been repeated** (`host/regress.py` now has 72 suites). The 22 RTL unit testbenches of `run_tests.sh` passed on 2026-11-29. Known failure recorded on 2026-11-28: `mgmt_v2_test` on the shared-memory chip passes 228 of 236 checks (the suite loads programs the old per-engine way, see [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md) 1.5) |
 | Formal | SymbiYosys proofs, see [formal/README.md](formal/README.md) (recorded there for the RTL of 2026-11-12: nine proofs pass) |
 | Open | transmit tests stages 3 and 4 (1-Wire, PS/2, CAN timing, 10BASE-T), USB device on the board, the cause of occasional damaged frames in the first board runs, a fresh full regression, silicon. List: [docs/TODO.md](docs/TODO.md) |
 
@@ -32,7 +32,7 @@ The repository was cleaned up on 2026-11-29: results and documents of earlier de
 | `host/` | Python. Assembler `asm.py`; models `isa_model.py`, `crc_model.py`, `line_model.py`, `la_model.py`, `can_model.py`, `bus_model.py`; firmware generators `*_prog.py` (one per protocol) and suites `*_test.py`; `regress.py` runs everything. Driving the chip: `chip_host.py` (`ChipHost`, `SimLink`), `shmem_host.py` (placing images in the shared memory), `serial_link.py` + `pico_bridge.py` (real hardware), `fpga_bringup.py`, `la_host.py` + `la_capture.py` (logic analyser, VCD for GTKWave). Mutation tools: `mutation.py`, `*_mutants.py`. |
 | `test/` | cocotb tests for the Tiny Tapeout flow (RTL and gate level; built for the shared-memory chip, program at 0x0400). |
 | `formal/` | SymbiYosys proofs: FIFO, engine, management, pin manager, shared-memory windows, region-go. |
-| `librelane/`, `librelane_plugin_project/` | flow scripts (Linux and WSL variants: run, precheck, gate-level test, pictures, analysis tools) and the custom flow steps (power-stripe bridge, module regions). |
+| `librelane/`, `librelane_plugin_project/` | the layout flow scripts (tool install, run, precheck, pictures) and the custom flow steps (power-stripe bridge, module regions). |
 | `macro/`, `sim/ihp_sram/` | the SRAM macro views and the manufacturer simulation models. |
 | `synth/` | early Yosys area experiments on the real cell library. |
 | `quartus/` | DE0-Nano Quartus projects: `chip_pico` (the whole chip at 40 MHz on the Pico bench, runs on the board), link tests `io_loop`, `spi_link`, `spi_multi`, the slow-capture variant `chip_pico_slow` and older UART projects. |
@@ -65,7 +65,7 @@ cd test && make                                # cocotb test, as the GitHub `tes
 bash formal/run_formal_linux.sh                # formal proofs
 ```
 
-Physical flow: `bash librelane/flow_variant_linux.sh <tag> <variant>`, then `bash librelane/precheck_linux.sh <tag>`; the older WSL scripts are kept in `librelane/`.
+Physical flow: `bash librelane/flow_variant_linux.sh <tag> <variant>`, then `bash librelane/precheck_linux.sh <tag>`. The gate-level test runs in the GitHub `gds` workflow.
 
 ## Branches
 

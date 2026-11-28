@@ -5,7 +5,7 @@
     python3 host/fpga_bringup.py --port /dev/ttyACM0     # the real board through the Pico bridge (host/pico_bridge.py)
 
 Steps (each prints OK or FAIL): 1 STATUS bit 7 (alive), 2 read ID/VERSION/CAPABILITY, 3 scratch register, 4 run a counting program on both
-engines and read the results back from their RX FIFOs, 5 blink program: engine 0 toggles uio[0] (GPIO_2[1] on the DE0-Nano header),
+engines and read the results back from their RX FIFOs, 5 blink program: engine 0 toggles uio[0] (FPGA pin: docs/HARDWARE_TEST_PLAN.md 1.3),
 the script samples it through uio_in in simulation or asks you to watch a LED on hardware.
 """
 import argparse
@@ -102,7 +102,7 @@ def main():
             check("pad 0 is driven and takes both levels", seen == {0, 1}, str(seen))
         else:
             chip.start(0, S.Image.from_asm("blink", blink_prog(12_500_000), origin=0))   # about 4 Hz at 50 MHz
-            print("   engine 0 is toggling uio[0] = GPIO_2[1]: check it with a LED or a scope (engine runs until you stop it).")
+            print("   engine 0 is toggling pad uio[0] (FPGA pin: docs/HARDWARE_TEST_PLAN.md 1.3): check it with a LED or a scope (engine runs until you stop it).")
     print("RESULT fpga_bringup:", "PASS" if not errs else f"FAIL ({errs})")
     return 1 if errs else 0
 
