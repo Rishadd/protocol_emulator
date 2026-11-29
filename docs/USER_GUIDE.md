@@ -2369,17 +2369,17 @@ The planted bugs caught, by suite:
 | CAN | 27 of 27 |
 | PS/2 | 8 of 8 |
 | 10BASE-T transmit | 8 of 8 |
-| Formal proofs | 63 of 63 |
+| Formal proofs and the chip-top wiring check | 70 of 70, and 5 of 5 |
 
 ### 14.3 Formal proofs
 
-Nine unbounded proofs (SymbiYosys, `abc pdr` engine) pass on the final RTL. Each is also run against planted bugs.
+Nine unbounded proofs (SymbiYosys, `abc pdr` engine) pass on the current RTL, built with the chip's settings (shared memory and logic analyser). Each is also run against planted bugs.
 
 | Proof | Statement |
 |---|---|
-| `pin_mgr` | only the owning engine reaches a pad, through its remap; an open-drain pad is never driven high; owner code 3 never appears; reset leaves nothing owned |
+| `pin_mgr` | only the owning engine reaches a pad, through its remap; an open-drain pad is never driven high; owner code 3 never appears; reset leaves nothing owned; pin settings change only on a register write |
 | `fifo` | the FIFO is equivalent to an ideal queue of depth 4: no word lost, duplicated or reordered; `full`, `empty` and the output are always right |
-| `mgmt` | a pin configuration is applied only with the pin manager's consent; instruction memory is written only while that engine is held; every state change (RUN, memory write, FIFO push or pop, any pin-manager register write) follows a complete, intact frame; HOLD stops both engines and RUN cannot be set while it is active |
+| `mgmt` | a pin configuration is applied only with the pin manager's consent; a memory write is issued only when the shared memory accepts the address; every state change (RUN, memory write, START, FIFO push or pop, any pin-manager or logic-analyser write) follows a complete, intact frame; HOLD stops both engines and RUN cannot be set while it is active |
 | `engine` | a held or reset engine drives no pin, in the same clock in which its run bit falls |
 | `imem_shared` | a running engine only executes words fetched from inside its window; no host write reaches memory through a running engine's port or inside a running window; the window and its lock behave as specified |
 | `region_go` | `REGION` takes effect only when the engine is unlocked and the window is valid |
@@ -2387,7 +2387,7 @@ Nine unbounded proofs (SymbiYosys, `abc pdr` engine) pass on the final RTL. Each
 | `loop_counter` | `DJNZ` counts down by one, holds, and saturates at 0 |
 | `pc_reg` | `next_pc` is exactly the value the program counter takes at the next edge; priority reset, jump, advance, hold |
 
-Together the first four give the chip-level guarantee: **a pad is only ever driven by a running engine that owns it, as configured by a complete management frame, and an open-drain pad is never driven high**, for any SPI input and any program.
+The proofs `pin_mgr`, `mgmt` and `engine`, together with a check that the chip connects these blocks as the proofs assume (`formal/top_wiring.py`), give this statement for the protocol pads in the RTL: **a pad is driven only for a running engine that owns it, with settings that arrive in complete, intact management frames, and an open-drain pad is never driven high**, for any SPI input and any program. It says nothing about external wiring or voltages. The logic analyser, the ALU, the CRC unit and the line coder are not formally proved. The exact statement and its limits are in `formal/README.md`.
 
 ### 14.4 Lint and synthesis
 
