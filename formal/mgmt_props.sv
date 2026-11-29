@@ -1,20 +1,31 @@
 // End-to-end formal properties of the management side: src/spi_slave.v + src/mgmt.v + src/pin_mgr.v as wired in
-// tt_um_protocol_emulator, with the SPI pins (SCLK, MOSI, CS_N) and every engine-side signal completely unconstrained.
+// tt_um_protocol_emulator, built as in the chip (SHARED_IMEM and LA), with the SPI pins (SCLK, MOSI, CS_N) and every signal from the engines, the
+// shared memory and the logic analyser completely unconstrained.
 //   M1 a pin configuration write is applied only when the pin manager accepts it in that same clock (the contract that
 //      formal/pin_mgr.sby assumes; pad_we is registered one clock after the check, so this also proves that nothing the check
 //      depends on - pad, data, owner, run - can change in between, whatever the SPI pins do)
-//   M2 an instruction memory write only ever goes to a held engine
-//   M3 every state change (RUN, memory write, TX push, RX pop, pin configuration, violation clear) follows a clean frame of
-//      exactly 7 bytes; an aborted, short or long frame changes nothing
+//   M2 an instruction memory write strobe (one port-independent strobe) is only issued after the shared memory accepted the address (imem_ok). That
+//      no write ever lands in a running engine's window is proved on the memory side (formal/imem_shared.sby P2)
+//   M3 every state change (RUN, memory write and read-back strobe, START, TX push, RX pop, pin configuration, violation clear, logic analyser write
+//      and buffer read) follows a complete intact frame: v1 exactly 7 bytes, v2 exactly 12 bytes with the right CRC-16; an aborted, short, long or
+//      damaged frame changes nothing
+//   M4 HOLD stops both engines and RUN cannot be set while it is active
+//   M5 a START register changes only while its engine is held
+//   M6 the logic analyser is written only when it accepts the write; its buffer is read only when no capture runs, and, like the instruction
+//      read-back, only by a v2 frame
 module mgmt_props (
     input wire        clk,
     input wire        sclk, mosi, cs_n,
     input wire [1:0]  halted, fault, tx_full, rx_empty,
-    input wire [7:0]  pc0, pc1,
+    input wire [8:0]  pc0, pc1,
     input wire [31:0] rx_data0, rx_data1,
     input wire [7:0]  oe0, out0, oe1, out1, uio_in,
     input wire [4:0]  ui_hi,
-    input wire [5:0]  view
+    input wire [5:0]  view,
+    input wire        imem_ok, ir_valid,                          // from the shared memory
+    input wire [31:0] ir_data, region0, region1,
+    input wire        la_hit, la_ok, la_dv, la_busy, la_done,     // from the logic analyser
+    input wire [31:0] la_rd, la_dout
 );
     reg init = 1'b1;
     always @(posedge clk) init <= 1'b0;
@@ -23,7 +34,9 @@ module mgmt_props (
     wire        byte_valid, active, frame_end, frame_clean, miso;
     wire [7:0]  rx_byte, tx_byte;
     wire [1:0]  eng_run, imem_we, rx_rd_en, tx_wr_en;
-    wire [7:0]  imem_waddr, uio_oe, uio_out, in0, in1;
+    wire [7:0]  uio_oe, uio_out, in0, in1;
+    wire [8:0]  imem_waddr, start0, start1;
+    wire        imem_rd, la_we, la_rdq;
     wire [31:0] imem_wdata, tx_wr_data, pin_wd, pin_rd, isel0, isel1;
     wire [5:0]  pin_wa, pin_ra;
     wire [6:0]  uo_hi;
@@ -47,11 +60,14 @@ module mgmt_props (
                  .rx_data0(rx_data0), .rx_data1(rx_data1), .rx_rd_en(rx_rd_en), .tx_wr_en(tx_wr_en), .tx_wr_data(tx_wr_data),
                  .pin_wa(pin_wa), .pin_wd(pin_wd), .pin_hit(pin_hit), .pin_ok(pin_ok), .pin_we(pin_we),
                  .pin_ra(pin_ra), .pin_rd(pin_rd), .hold(hold), .err(err),
+                 .imem_ok(imem_ok), .start0(start0), .start1(start1), .imem_rd(imem_rd), .ir_data(ir_data), .ir_valid(ir_valid),
+                 .region0(region0), .region1(region1), .la_hit(la_hit), .la_ok(la_ok), .la_we(la_we), .la_rd(la_rd), .la_rdq(la_rdq),
+                 .la_dv(la_dv), .la_dout(la_dout), .la_busy(la_busy),
                  .f_nbytes(f_nbytes), .f_is_v2(f_is_v2), .f_rxcrc(f_rxcrc), .f_low16(f_low16));
     pin_mgr u_pins (.clk(clk), .rst_n(rst_n), .run(eng_run), .w_addr(pin_wa), .w_data(pin_wd), .w_hit(pin_hit), .w_ok(pin_ok),
                     .we(pin_we), .r_addr(pin_ra), .r_data(pin_rd), .oe0(oe0), .out0(out0), .oe1(oe1), .out1(out1), .in0(in0), .in1(in1),
                     .uio_in(uio_in), .ui_hi(ui_hi), .uio_oe(uio_oe), .uio_out(uio_out), .uo_hi(uo_hi), .view(view),
-                    .irq_src({err, fault, halted, ~rx_empty}), .la_done(1'b0), .hold(hold), .trig_en(trig_en), .view_sel(view_sel), .irq(irq),
+                    .irq_src({err, fault, halted, ~rx_empty}), .la_done(la_done), .hold(hold), .trig_en(trig_en), .view_sel(view_sel), .irq(irq),
                     .owner(owner), .od(od), .remap(remap), .oowner(oowner), .oremap(oremap), .isel0_r(isel0), .isel1_r(isel1),
                     .viol(viol), .misc(misc), .vsel(vsel), .mask(mask), .irq_st(irq_st));
 
@@ -96,14 +112,26 @@ module mgmt_props (
     // M1
     always @(*) if (rst_n) assert (!pin_we || pin_ok);
     // M2
-    always @(*) if (rst_n) begin
-        assert (!imem_we[0] || !eng_run[0]);
-        assert (!imem_we[1] || !eng_run[1]);
+    always @(*) if (rst_n) assert (!imem_we[1]);
+    always @(posedge clk) if (rst_n && !$past(init)) begin
+        if (imem_we[0]) assert ($past(imem_ok));
     end
     // M3 every state change follows a complete, intact frame: v1 = exactly 7 bytes, v2 = exactly 12 bytes with the right CRC-16
     always @(posedge clk) if (rst_n && !$past(init)) begin
-        if (pin_we || imem_we != 2'b00 || tx_wr_en != 2'b00 || rx_rd_en != 2'b00 || (eng_run != $past(eng_run) && !$past(hold)))
+        if (pin_we || imem_we != 2'b00 || tx_wr_en != 2'b00 || rx_rd_en != 2'b00 || (eng_run != $past(eng_run) && !$past(hold))
+            || imem_rd || la_we || la_rdq || start0 != $past(start0) || start1 != $past(start1))
             assert ($past(frame_end && frame_ok));
+    end
+    // M5
+    always @(posedge clk) if (rst_n && !$past(init)) begin
+        if (start0 != $past(start0)) assert (!$past(eng_run[0]));
+        if (start1 != $past(start1)) assert (!$past(eng_run[1]));
+    end
+    // M6
+    always @(posedge clk) if (rst_n && !$past(init)) begin
+        if (la_we)  assert ($past(la_ok));
+        if (la_rdq) assert ($past(!la_busy && b0[7]));
+        if (imem_rd) assert ($past(b0[7]));
     end
     // M4 HOLD: both engines are stopped one clock after it is seen, and RUN cannot be set in the cycle HOLD is active
     always @(posedge clk) if (rst_n && !$past(init) && $past(hold)) assert (eng_run == 2'b00);

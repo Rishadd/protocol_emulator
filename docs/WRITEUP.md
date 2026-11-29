@@ -12,7 +12,8 @@ Source: <https://blog.janestreet.com/protocol-emulator-asic-competition/> (updat
 ## 1. Summary (half a page)
 - One sentence: a two-engine programmable protocol tool on 8x4 tiles at 40 MHz, for probing and debugging hardware.
 - **Headline:** pin ownership enforced in hardware and formally checked, plus an on-chip logic analyser to see what really happened on the pins.
-  **[work]** the proofs behind the headline must first be run on the submitted build (section 7).
+  **[ready]** for the pin rules: quote the statement and its limits from [../formal/README.md](../formal/README.md) as they stand. The analyser is
+  not formally proved: its evidence is simulation against a model and the match with SignalTap.
 - Three results a judge can check: the GDS run, the protocol table, the board tests.
 
 ## 2. Why this design, and what we do differently (half a page)
@@ -51,10 +52,10 @@ Source: <https://blog.janestreet.com/protocol-emulator-asic-competition/> (updat
 ## 7. Verification (1.5 pages)
 - Method: models and bus peers written from the specifications, not from the RTL; a failing test must be shown to fail (planted bugs).
 - Random differential tests: RTL against the Python instruction-set model every clock, also with two engines on the shared memory.
-- Formal: say per property which build it was proved on. **[work] now: three proofs do not use the submitted build** (`mgmt`, `engine`, `pc_reg`), so
-  the headline "a pad is only driven by a running engine that owns it, as configured by a complete frame" is **not yet shown for the submitted chip**.
-  What holds today: the pin manager's own rules (owner only; open drain never high; no remap under a running owner), the shared-memory windows,
-  region lock and FIFO. Also **[work]**: a proof, or at least a stated check, of the chip-top wiring. Details: [../formal/README.md](../formal/README.md).
+- Formal **[ready]**: the pin-safety statement as a chain (engine release, pin manager, management link, chip-top wiring), proved on the submitted build's
+  settings; shared-memory windows, FIFO and counters; 70 planted bugs in the proofs plus 5 in the wiring check. Show the table of what it does **not** say.
+  Tell the story: a self-check on 2026-11-29 found three proofs built without the shared memory and one missing property; all were fixed, no RTL change.
+  **[work]** run all proofs once on the frozen RTL after 2026-12-13. Details: [../formal/README.md](../formal/README.md).
 - Simulation: full 40 MHz run 71 of 72 suites, the failure explained and only the affected tests rerun. **[ready]**
 - Board: transmit tests judged on SignalTap, feature tests checked by the PC (say which is which); the chip's analyser matched SignalTap clock for clock. **[ready]**
 - Gate level: the cocotb test on the netlist in the GitHub `gds` workflow. **[work]** take the numbers from the final run.

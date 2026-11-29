@@ -5,7 +5,7 @@ mode prove
 abc pdr
 
 [script]
-read -formal pc_reg.v
+read -formal -D SHARED_IMEM pc_reg.v
 read -formal pc_reg_props.sv
 prep -top pc_reg_props
 

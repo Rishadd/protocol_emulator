@@ -1,63 +1,63 @@
 # Formal proofs (SymbiYosys)
 
-Unbounded safety proofs (`abc pdr`) of the properties a wrong design could damage hardware or a bus with. Run with SymbiYosys on Linux or WSL
-(tools: see the end of this file):
+Nine unbounded safety proofs (`abc pdr`) and one structural check of the chip top. Run on Linux or WSL with `sby`, `yosys`, `yices` and `boolector`
+(`nix profile add nixpkgs#sby nixpkgs#yices nixpkgs#boolector`):
 
 ```
-bash formal/run_formal_linux.sh           # every proof: one PASS / FAIL line each
-python3 formal/formal_mutants.py         # every proof must FAIL on each planted bug (a passing proof of a broken design proves nothing)
+bash formal/run_formal_linux.sh            # every proof: one PASS / FAIL line each (seconds)
+python3 formal/top_wiring.py               # the chip-top wiring the proofs rely on; "mutants" checks that it fails on planted wiring bugs
+python3 formal/formal_mutants.py [proof]   # every proof must FAIL on each planted bug (a passing proof of a broken design proves nothing)
 ```
 
-## What the proofs cover of the submitted chip (checked 2026-11-29)
+Every proof is built as the submitted chip is (`SYNTHESIS`, `SHARED_IMEM`, `LA` of `src/config.json`) wherever the block has build-dependent code.
 
-The chip is built with `SYNTHESIS`, `SHARED_IMEM` and `LA` (`src/config.json`). **Not every proof is built that way.** This table is from reading the
-`.sby` files and the RTL; it is not a new proof run.
+## The pin-safety statement
 
-| Proof | Built with | Covers the submitted build? |
-|---|---|---|
-| `pin_mgr` | no defines (`pin_mgr.v` has no build-dependent code) | **yes** for the pad rules. `la_done` is tied to 0 in the proof (in the chip it only sets an IRQ status bit). It assumes `we -> w_ok`, proved only by `mgmt` (below) |
-| `fifo`, `delay_counter`, `loop_counter` | no build-dependent code | **yes** |
-| `imem_shared`, `region_go` | `SHARED_IMEM` (the logic analyser is not in these blocks) | **yes** |
-| `mgmt` | **neither** `SHARED_IMEM` nor `LA` | **no.** M1 to M4 are proved for the older build. The shared-memory and analyser paths of `mgmt.v` are left out, so M3 does not cover the state changes they add (START registers, analyser writes and read strobes, instruction read-back). M2's rule for the shared memory is covered by `imem_shared` P2 |
-| `engine` (E1) | **no** `SHARED_IMEM` (private memory) | **no.** The two `pin_oe` / `pin_out` assignments are the same in both builds, but the instruction fetch and program counter differ |
-| `pc_reg` | **no** `SHARED_IMEM` | **no.** The shared build uses a different reset (the START address, loaded synchronously) |
+> In the RTL of the submitted build, a protocol pad `uio[7:0]` is driven only on behalf of a **running engine that owns it**, with the ownership,
+> mapping and open-drain settings in the pin manager; those settings change only through a register write that follows a **complete, intact SPI
+> frame**; a pad set to **open drain is never driven high**; HOLD releases every engine-driven pad. This holds for any SPI input, any program and any
+> content of the instruction memory.
 
-Not proved at all: the logic analyser, the line coder, ALU, CRC unit, shifters, and the wiring of the chip top. By reading `tt_um_protocol_emulator.v`,
-`uio_oe` / `uio_out` are driven only by `pin_mgr`, but no proof states this.
+It is the combination of these results; none of them proves it alone:
 
-| Proof | Design under proof | Properties | Planted bugs caught |
-|---|---|---|---|
-| `pin_mgr.sby` | `pin_mgr` | only the owning engine reaches a pin, through its remap (uio and uo_out); an open-drain pad is never driven high; owner code 3 never appears; reset = nothing owned, identity input select, every default; an owned pin, an input select and the MISC control bits keep their value while the owner runs; the input select stays within the 13 pins and routes exactly that pin; HOLD releases every engine-driven pin and acts only when enabled; violations (a logical pin no owned pin carries) are flagged exactly; IRQ = OR of masked status, status sticky and cleared only by write-one-to-clear. Assumes the management contract (a register write only when the pin manager accepts it), proved by `mgmt.sby` | 18/18 |
-| `fifo.sby` | `fifo` (depth 4, width 4; the FIFO only moves data) | equivalent to an ideal queue: no word lost, duplicated or reordered, full / empty / output always right, a write when full and a read when empty change nothing | 6/6 |
-| `mgmt.sby` | `spi_slave` + `mgmt` + `pin_mgr` as on the chip; SPI pins and all engine signals free | M1 a pin configuration is applied only with the pin manager's consent (the contract above, even though the write is registered one clock after the check); M2 instruction memory is written only while that engine is held; M3 every state change (RUN, memory write, FIFO push / pop, any pin-manager register write) follows a clean frame of exactly 7 bytes; M4 HOLD stops both engines and RUN cannot be set while it is active | 7/7 |
-| `engine.sby` | `engine_top` with all units; the SRAM replaced by `sram_free.v` (arbitrary word every clock) | E1 a held or reset engine drives no pin, in the same clock run falls | 3/3 |
-
-Together, **for the build each proof uses (see the table above)**: **a pad is only ever driven by a running engine that owns it, as configured by a complete management frame, and an
-open-drain pad is never driven high**, for any SPI input and any program.
-
-No SMT solver is installed (only the `abc` engines), so there are no cover traces yet.
-
-## Shared instruction memory (built with SHARED_IMEM)
-
-| Proof | Statement |
+| Step | Shown by |
 |---|---|
-| `imem_shared.sby` (P1) | a running engine only decodes a word (not the TRAP substitute) that was fetched from an address inside the window in force in that clock |
-| `imem_shared.sby` (P2) | no host write reaches the macro through a running engine's port, none lands inside a running engine's window, and with both engines running nothing is written |
-| `imem_shared.sby` (P3) | while an engine runs with a locked window, the lock and the window are constant; a held engine's window is the whole memory and unlocked one clock later; the first OP_REGION of a run sets exactly the window it names and the lock |
-| `region_go.sby` | the control unit passes an OP_REGION on (`rg_go`) only when the engine is not locked and the window is valid (base < limit <= 512): the assumption P3 uses |
+| An engine that is held or in reset drives no pin | `engine` E1 |
+| Only a pad's owner reaches it, through its mapping; open drain never high; HOLD releases | `pin_mgr` (P1, P2, P8) |
+| Pin settings change only on a register write, and not under their running owner | `pin_mgr` (P11, P5) |
+| A write happens only with the pin manager's consent (the assumption `pin_mgr` makes) and only after a complete intact frame | `mgmt` M1, M3 |
+| The chip connects these blocks as the proofs assume (same engine, same run bit, same write and reset nets; nothing else drives `uio`) | `top_wiring.py` |
 
-The memory macro is replaced by `sram2p_free.v` (arbitrary read data), the environment is otherwise free (any run / fetch / host write sequence).
-`imem_shared` exports the macro's write strobes and addresses (`m_wa m_wb m_aa m_ab`) for these properties: Yosys does not resolve hierarchical references into a submodule.
-Run on Linux: `bash formal/run_formal_linux.sh` (sby, yosys, yices, boolector from the Nix profile); mutants: `python3 formal/formal_mutants.py imem_shared region_go`
-(13 planted bugs, 13 caught). With the four above: 6 proofs; three more follow below.
+**What it does not say:** nothing about the gate-level netlist or silicon (the gate-level test covers behaviour, not these properties); nothing about
+external wiring, voltages or a bus with another driver; "owns" means what the host configured, which may be the wrong pad. `top_wiring.py` is a
+structural comparison of nets, not a proof. Each proof starts from one reset in its first clock (`pc_reg` also allows later resets, `engine` too).
+`uo_out` pins have their own ownership rules in `pin_mgr`, but with default functions when not owned.
 
-## Small blocks (added 2026-11-12)
+**Not proved at all:** the logic analyser (`la_block`, `la_unit`), the line coder, ALU, CRC unit, shifters, the instruction set's behaviour (covered by
+the differential tests against `host/isa_model.py`), the reset synchroniser. No cover traces.
 
-| Proof | Statement | Planted bugs caught |
-|---|---|---|
-| `delay_counter.sby` | a load of d >= 1 makes `busy` high for exactly d clocks with `last` in the final one, a load of 0 starts nothing, idle stays idle, a new load replaces the count at once | 4/4 |
-| `loop_counter.sby` | the DJNZ counter loads, counts down by one only on `dec`, holds otherwise and saturates at 0 (never wraps) | 3/3 |
-| `pc_reg.sby` | `next_pc` is exactly the value the PC takes at the coming edge; priority reset > jump > advance > hold (default build; the shared-memory variant is covered by the SHARED_IMEM simulations) | 4/4 |
+## The proofs
 
-All nine proofs pass on the RTL of 2026-11-12 (`bash formal/run_formal_linux.sh`), 63 of 63 planted bugs are caught (52 of the original six proofs, 7 + 4 of the new ones, run in three batches with `python3 formal/formal_mutants.py [proof ...]`). Needs `sby`, `yices`, `boolector`:
-`nix profile add nixpkgs#sby nixpkgs#yices nixpkgs#boolector` (the Nix profile of this WSL did not have them until 2026-11-12). Note: `formal_mutants.py` matches source text exactly; a source edit that changes such a line (as the lint cleanup did) makes the entry invalid and it must be updated.
+| Proof | Design under proof, build | Properties | Planted bugs |
+|---|---|---|---|
+| `pin_mgr.sby` | `pin_mgr` (no build-dependent code) | only the owning engine reaches a pin, through its remap (uio and uo_out); an open-drain pad is never driven high; owner code 3 never appears; reset = nothing owned, identity input select, every default; settings change only on a register write; an owned pin, an input select and the MISC bits keep their value while the owner runs; the input select stays within the 13 pins; HOLD releases every engine-driven pin and acts only when enabled; violations are flagged exactly; IRQ = OR of masked status, sticky, cleared only by write-one-to-clear, including the analyser's capture-done bit. Assumes `we -> w_ok`, proved by `mgmt` | 20 |
+| `mgmt.sby` | `spi_slave` + `mgmt` + `pin_mgr`, `SHARED_IMEM`, `LA`; SPI pins and every engine, memory and analyser signal free | M1 a pin write only with the pin manager's consent; M2 the instruction write strobe only after the shared memory accepted the address; M3 every state change (RUN, memory write and read-back strobe, START, FIFO push / pop, pin registers, analyser write and buffer read) follows a complete intact frame (v1: 7 bytes; v2: 12 bytes with the right CRC-16); M4 HOLD stops both engines; M5 START changes only while its engine is held; M6 the analyser is written only when it accepts, its buffer read only without a running capture and only by v2 frames, like the instruction read-back | 17 |
+| `engine.sby` | `engine_top` with all units, `SHARED_IMEM`; instruction word, out-of-window flag, window lock, START and timestamp free | E1 a held or reset engine drives no pin, in the same clock run falls | 3 |
+| `imem_shared.sby` | `imem_shared`, `SHARED_IMEM`; the macro replaced by `sram2p_free.v` (arbitrary read data) | P1 a running engine only decodes a word fetched from inside its window (else TRAP); P2 no host write reaches a running engine's port or window; with both running nothing is written; P3 a locked window is constant until RUN falls; the first `OP_REGION` sets exactly the window it names. (The `m_wa m_wb m_aa m_ab` outputs exist for these properties: Yosys does not resolve references into a submodule.) | 10 |
+| `region_go.sby` | `engine_top`, `SHARED_IMEM` | the control unit passes an `OP_REGION` on only when unlocked and the window is valid (base < limit <= 512): P3's assumption | 3 |
+| `pc_reg.sby` | `pc_reg`, `SHARED_IMEM`; `start` and reset free | `next_pc` is the value the PC takes at the next edge; priority reset > jump > advance > hold; held, the PC takes the START address one clock later | 4 |
+| `fifo.sby` | `fifo` (depth 4, width 4: the FIFO only moves data) | equivalent to an ideal queue: no word lost, duplicated or reordered; full, empty and output always right | 6 |
+| `delay_counter.sby` | `delay_counter` | a load of d >= 1 makes `busy` high for exactly d clocks; a load of 0 starts nothing; a new load replaces the count | 4 |
+| `loop_counter.sby` | `loop_counter` | loads, counts down only on `dec`, holds otherwise, saturates at 0 | 3 |
+| `top_wiring.py` | `tt_um_protocol_emulator`, defines read from `src/config.json` | 30 connections the pin-safety statement relies on | 5 |
+
+## State of the results
+
+- **2026-11-29:** `mgmt`, `engine` and `pc_reg` had been built **without** the shared memory (and `mgmt` without the analyser), so they did not cover the
+  submitted chip, and no proof showed that pin settings change only on a write. All four were corrected or extended (`pin_mgr` also leaves the
+  analyser's done signal free). `mgmt`, `engine`, `pc_reg` and `pin_mgr` pass, and their 44 planted bugs are all caught; `top_wiring.py` passes
+  (30 of 30) and catches its 5. No RTL change was needed.
+- `fifo`, `delay_counter`, `loop_counter`, `imem_shared` and `region_go` were not rerun: their proofs and the logic of their blocks are unchanged since
+  they passed with their 26 planted bugs (record of 2026-11-12).
+- `formal_mutants.py` matches source text exactly: an edit that changes such a line makes the entry invalid, and it must be updated.
+- The GitHub workflows do not run the proofs.

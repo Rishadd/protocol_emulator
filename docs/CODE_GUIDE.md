@@ -132,7 +132,7 @@ Not built (DEBUG_LA_PLAN.md phases 4 to 6): engine halt / single-step / breakpoi
 3. **Protocol suites**: the firmware talks to a Python or Verilog model of the other side (`tb/peer_*.v`); cycle-exact comparison against a reference waveform.
 4. **Chip level**: the same suites again through the management SPI only (`PROTO_CHIP=1`), with pins remapped at random, with firmware relocated, and from the shared memory.
 5. **Mutation tests**: bugs are planted in RTL or firmware; the tests must catch every one (`*_mutants.py` print "caught N/N"; `rtl_mutate.py` plants them automatically).
-6. **Formal proofs** (`formal/*.sby`, nine, run by `formal/run_formal_linux.sh`, not by `regress.py`): FIFO, engine, management, pin manager, shared-memory windows, REGION gating, delay counter, loop counter, program counter.
+6. **Formal proofs** (`formal/*.sby`, nine, run by `formal/run_formal_linux.sh`, and the chip-top wiring check `formal/top_wiring.py`; not run by `regress.py`): FIFO, engine, management, pin manager, shared-memory windows, REGION gating, delay counter, loop counter, program counter.
 7. **Layout checks**: LibreLane flow, DRC, LVS, antenna, timing in three corners, Tiny Tapeout precheck.
 
 `regress.py` has 72 suites in phases A to F; set `PROTO_FCLK=40e6` for the chip clock. Last results: [../results/regression_summary.md](../results/regression_summary.md).

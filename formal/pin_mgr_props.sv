@@ -13,7 +13,8 @@ module pin_mgr_props (
     input wire [7:0]  oe0, out0, oe1, out1, uio_in,
     input wire [4:0]  ui_hi,
     input wire [5:0]  view,
-    input wire [6:0]  irq_src
+    input wire [6:0]  irq_src,
+    input wire        la_done              // logic analyser "capture done": free
 );
     // reset: asserted in the first cycle, then free (a later reset is just another start)
     reg init = 1'b1;
@@ -31,7 +32,7 @@ module pin_mgr_props (
     pin_mgr dut (.clk(clk), .rst_n(rst_n), .run(run), .w_addr(w_addr), .w_data(w_data), .w_hit(w_hit), .w_ok(w_ok), .we(we),
                  .r_addr(r_addr), .r_data(r_data), .oe0(oe0), .out0(out0), .oe1(oe1), .out1(out1), .in0(in0), .in1(in1),
                  .uio_in(uio_in), .ui_hi(ui_hi), .uio_oe(pad_oe), .uio_out(pad_out), .uo_hi(uo_hi), .view(view),
-                 .irq_src(irq_src), .la_done(1'b0), .hold(hold), .trig_en(trig_en), .view_sel(view_sel), .irq(irq),
+                 .irq_src(irq_src), .la_done(la_done), .hold(hold), .trig_en(trig_en), .view_sel(view_sel), .irq(irq),
                  .owner(owner), .od(od), .remap(remap), .oowner(oowner), .oremap(oremap), .isel0_r(isel0), .isel1_r(isel1),
                  .viol(viol), .misc(misc), .vsel(vsel), .mask(mask), .irq_st(irq_st));
 
@@ -118,6 +119,12 @@ module pin_mgr_props (
         if ($past(run != 2'b00)) assert (misc == $past(misc));
     end
 
+    // P11 the settings change only through a register write (together with mgmt.sby M3: only after a complete intact frame)
+    always @(posedge clk) if (rst_n && !$past(init) && !$past(we)) begin
+        assert (owner == $past(owner) && od == $past(od) && remap == $past(remap) && oowner == $past(oowner) && oremap == $past(oremap));
+        assert (isel0 == $past(isel0) && isel1 == $past(isel1) && misc == $past(misc) && vsel == $past(vsel) && mask == $past(mask));
+    end
+
     // P6 a running engine that enables a logical pin no pin of its own carries is flagged in the next cycle, whatever the clear
     //    says; and a flag is never raised without such an event (clear-only or hold otherwise)
     always @(posedge clk) if (rst_n && !$past(init)) begin
@@ -137,5 +144,8 @@ module pin_mgr_props (
             if (!$past(irq_st[i]) && !$past(irq_src[i])) assert (!irq_st[i]);
         end
         if ($past(|viol)) assert (irq_st[7]);
+        if ($past(la_done)) assert (irq_st[8]);                                                             // bit 8: capture done
+        if ($past(irq_st[8]) && !$past(la_done) && !($past(we) && $past(w_addr) == 6'd49 && $past(w_data[8]))) assert (irq_st[8]);
+        if (!$past(irq_st[8]) && !$past(la_done)) assert (!irq_st[8]);
     end
 endmodule
