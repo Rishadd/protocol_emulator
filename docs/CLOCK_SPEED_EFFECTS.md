@@ -76,7 +76,7 @@ What 40 MHz needed, all in host-side files (no RTL change):
   (115200 baud = 347 clocks per bit at 40 MHz, 0.06 % off; 434 at 50 MHz).
 - **Suites that start the simulator themselves** (I2C, line coder, host bridge) did not pass the clock to the testbench and so simulated 50 MHz while checking 40 MHz numbers; they now do.
   An earlier, partial 40 MHz run on 2026-11-12 therefore proved less than it seemed. The logs of the 40 MHz runs were removed in the 2026-11-29 cleanup (they had failures and were
-  never committed); **no clean full regression at 40 MHz is on record.**
+  never committed). The first full 40 MHz run with a complete record is that of 2026-11-29: [../results/regression_summary.md](../results/regression_summary.md).
 - Suites that only count clocks (SPI engine tests, management-link stress, instruction-level differential tests) are independent of the clock by construction.
 - The 10BASE-T transmit firmware needs 40 MHz (a half bit is exactly 2 clocks) and sets its own clock in `host/eth_test.py`.
 - The management SPI link needs SCLK phases of at least 8 system clocks: at 40 MHz SCLK must stay at or below 2.5 MHz.

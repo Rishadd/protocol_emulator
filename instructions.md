@@ -233,6 +233,35 @@ waiting for the start bit. This is fixed in firmware only; the RTL is unchanged.
 **Host procedure:** load the 15 words, run, then pop `rx_fifo` whenever it is not empty. Over the management link that is
 a read of `base+0x204` after STATUS shows data ([docs/HOST_INTERFACE.md](docs/HOST_INTERFACE.md)).
 
+**Limit of this receiver:** the UART sender cannot be paused and the RX FIFO holds 4 words, so 4 bytes. The host must start emptying it within about
+4 byte times (347 us at 115200 baud); otherwise the program waits in `PUSH`, misses start bits, and bytes are lost **or come out wrong** (the stop-bit
+check flags some of them, not necessarily all). At 40 MHz and 115200 baud a stressed host that sends a batch of TX bytes before reading goes past this
+(`host/workload.py`, "duplex, host all"; at 50 MHz the same case passes).
+
+### Packed receiver (`uart_rx_packed_program`, 32 words) — **VERIFIED in simulation only** (`host/uart_rx_check_test.py`, `host/workload.py`)
+
+Use it for long streams or a slow host. Same bit timing, start-bit filter and stop-bit check; up to **3 bytes per RX word**, so the FIFO holds 12 bytes
+and the host reads about a third as many data words. It is only another program: no chip change.
+
+| RX word bits | Content |
+|---|---|
+| [1:0] | number of data bytes n, 1 to 3 (a word is never 0) |
+| [2] | the last of these bytes had a low stop bit (framing error or break) |
+| [7:3] | 0 |
+| top n bytes of the word | the data, oldest byte in the lowest of them |
+
+A word is sent when it holds 3 bytes, right after a framing error, or when no start bit follows for 10 bit times (87 us at 115200 baud; argument
+`idle_bits`), so the last bytes of a transfer arrive that much later. Decode with `uart_rx_prog.unpack_rx(words)`, which returns the bytes and the
+indexes of the bytes with a framing error. The queue can still fill if the host stays away long enough. The loop counter limits the flush time: at
+40 MHz and 10 bit times the baud rate must be above about 3100.
+
+```python
+program = uart_rx_prog.uart_rx_program(D)           # standard
+program = uart_rx_prog.uart_rx_packed_program(D)    # packed; D = clocks per bit - 2
+words = [w for w, _ in program]                     # load either one the same way
+data, errors = uart_rx_prog.unpack_rx(rx_words)     # packed only
+```
+
 ---
 
 ## 3. SPI master and slave, modes 0-3 — **VERIFIED** (`host/spi_test.py`; hardware: table above)

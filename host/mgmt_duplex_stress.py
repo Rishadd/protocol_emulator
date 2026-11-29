@@ -67,6 +67,8 @@ def run_sim(vvp, d, payload, half_ns=80, rxedges=None, peer_err=0.0, jitter=0,
             stall_at=-1, stall_cyc=0, seed=1, out="sim.txt", extra=None):
     """extra: more plusargs, e.g. workload knobs {"BURST": 1} (see tb/host_knobs.vh)."""
     pay_f, out_f = os.path.join(d, "payload.hex"), os.path.join(d, out)
+    if extra and "HOSTGAP_NS" in extra:      # a real time; this bench counts 10 ns per clock whatever the chip clock is, so convert to clocks first
+        extra = dict(extra, HOSTGAP_NS=round(extra["HOSTGAP_NS"] * uw.F_CLK / 1e9) * CYC_NS)
     with open(pay_f, "w") as f:
         f.writelines(f"{b:02x}\n" for b in payload)
     args = ["vvp", "-n", vvp, f"+PROG0={PROG0}", f"+PROG1={PROG1}", f"+PAYLOAD={pay_f}",

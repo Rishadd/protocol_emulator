@@ -23,12 +23,14 @@ Status words: **met**, **partly**, **not yet**. Nothing has been measured on sil
 | Stretch: low-speed USB, 10 Mbit Ethernet | **partly** | USB low-speed device enumerates in simulation (not on hardware). 10BASE-T transmit built and simulated (`host/eth_test.py`, not on hardware); no receive |
 | Others: JTAG, SWD, PS/2, CAN | **met** in simulation, **partly** on FPGA | JTAG and SWD judged on SignalTap, CAN PC-checked, PS/2 not yet on hardware. Also SMBus PEC, Modbus RTU, WS2812 (on the FPGA) and 1-Wire (simulation only). CAN has no error frames |
 | FPGA testing | **partly** | the whole chip runs on a DE0-Nano at 40 MHz (2026-11-28); every chip feature PC-checked (264 checks). Open: transmit stages 3 and 4, real external peers ([HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md)) |
-| Verification techniques (formal, constrained random, mutation) | **met** | independent models and peers written from the specifications; random differential tests of the RTL against the Python model; planted-bug (mutant) campaigns; nine SymbiYosys proofs ([../formal/README.md](../formal/README.md)). **Open:** a clean full run of `host/regress.py` on the current code |
+| Verification techniques (formal, constrained random, mutation) | **met** | independent models and peers written from the specifications; random differential tests of the RTL against the Python model; planted-bug (mutant) campaigns; nine SymbiYosys proofs ([../formal/README.md](../formal/README.md)). Full run at 40 MHz on 2026-11-29: 71 of 72 suites, the failure explained and the affected tests rerun ([../results/regression_summary.md](../results/regression_summary.md)) |
 | "Show us anything else your architecture makes possible" | **partly** | two protocols at once through one host link; pin ownership with violation reporting; shared program memory with per-engine windows; on-chip logic analyser; any CRC |
 
 ## 3. Known limits (found by testing)
 
 - UART RX: no parity; glitches shorter than half a bit are rejected, a low stop bit or a break is reported with an event word; RX baud tolerance about -4.5 % to +5 %.
+- UART RX, standard receiver: the host must start emptying the 4-word RX FIFO within about 4 byte times, or bytes are lost or come out wrong (reached at
+  40 MHz and 115200 baud by a stressed full-duplex host). The packed receiver (3 bytes per word, simulation only so far) passes that case ([../instructions.md](../instructions.md) 2b).
 - CAN: no error frames, no resynchronisation (the receiver tolerates about +-0.3 % clock error), no extended identifiers.
 - SPI slave and UART RX cannot pause their peer; sustained rates are bounded by the management link (one frame per word).
 - Only the I2C and SMBus masters have bus time limits; other firmware waits until the host toggles RUN.

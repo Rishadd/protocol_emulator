@@ -10,6 +10,9 @@ FIFO is checked against what the UART rules say must come out:
   break               the line held low for 30 bit times: one byte 0x00 and one framing event, then reception resumes
   glitch              a low pulse of 0.3 bit on an idle line is ignored (no word at all), the next real byte is received
 Then each planted bug in the firmware (no_stop_check, no_glitch_filter, stop_wrong_level, no_event) must make at least one of these checks fail.
+The packed receiver (uart_rx_packed_program) gets the same kinds of line stimuli, checked through unpack_rx(), plus its own: the sizes of the
+words (3 bytes, partial words after a pause) and a next byte that starts at every clock around the moment the flush timer runs out. Its
+planted bugs: no_stop_check, no_glitch_filter, stop_wrong_level, no_error_flag, no_flush, waith_after_flush.
 """
 import os
 import random
@@ -27,8 +30,8 @@ EV, EV_FRAMING = rxp.EV, rxp.EV_FRAMING
 RESULTS = []
 
 
-def write_prog(path, D, mut=()):
-    prog = rxp.uart_rx_program(D, mut)
+def write_prog(path, D, mut=(), packed=False):
+    prog = rxp.uart_rx_packed_program(D, mut=mut) if packed else rxp.uart_rx_program(D, mut)
     halt = word("HALT")
     with open(path, "w", newline="\n") as f:
         f.write("@00\n")
@@ -71,11 +74,11 @@ class Line:
         return round(self.t + 14 * self.bit)
 
 
-def simulate(vvp, tag, line, mut=()):
+def simulate(vvp, tag, line, mut=(), packed=False):
     os.makedirs(BUILD, exist_ok=True)
     cpb = round(uw.F_CLK / 115200)
     prog_f, edges_f, out_f = (os.path.join(BUILD, f"{tag}.{x}") for x in ("hex", "edges", "out"))
-    write_prog(prog_f, cpb - 2, mut)
+    write_prog(prog_f, cpb - 2, mut, packed)
     with open(edges_f, "w") as f:
         f.writelines(f"{t} {lv}\n" for t, lv in line.edges)
     subprocess.run(["vvp", "-n", vvp, f"+PROG={prog_f}", f"+EDGES={edges_f}", f"+OUT={out_f}", f"+TEND={line.end()}"], check=True, capture_output=True)
@@ -133,6 +136,69 @@ def cases(vvp, mut=()):
     return out
 
 
+def packed_cases(vvp, mut=()):
+    """List of (name, ok, detail) for one variant of the packed receiver."""
+    cpb = round(uw.F_CLK / 115200)
+    bit = cpb * CYC_NS
+    rnd = random.Random(7)
+    out = []
+
+    def run(name, build, want, errors=(), sizes=None, sizes_ok=None):
+        ln = Line(bit)
+        build(ln)
+        words, fault = simulate(vvp, "packed_" + str(len(out)) + "".join("_" + m for m in mut), ln, mut, packed=True)
+        try:
+            got, errs = rxp.unpack_rx(words)
+        except ValueError as e:
+            out.append((name, False, str(e)))
+            return
+        n = [w & 3 for w in words]
+        ok = got == bytes(want) and errs == list(errors) and fault == "0" and (sizes is None or n == sizes) and (sizes_ok is None or sizes_ok(n))
+        first = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), None)
+        out.append((name, ok, "" if ok else f"{len(got)}/{len(want)} bytes, first difference {first}, errors {errs}, word sizes {n[:12]}, fault {fault}"))
+
+    pay = [rnd.randrange(256) for _ in range(81)]
+
+    def normal(ln):
+        for b in pay[:24]:
+            ln.frame(b)
+            ln.idle(rnd.choice([0, 1, 3]))
+    run("packed: 24 bytes with short gaps: full words of 3", normal, pay[:24], sizes=[3] * 8)
+
+    def tails(ln):
+        for k, b in enumerate(pay[:7]):
+            ln.frame(b)
+            if k == 4:
+                ln.idle(30)                        # after 5 bytes: 3 + a flushed 2
+        ln.idle(2)
+    run("packed: partial words are sent after a pause", tails, pay[:7], sizes=[3, 2, 2])
+
+    def single(ln):
+        ln.frame(0xA5); ln.idle(30); ln.frame(0x00); ln.idle(1)
+    run("packed: single bytes (including 0x00) are sent on their own", single, [0xA5, 0x00], sizes=[1, 1])
+
+    def ferr(ln):
+        ln.frame(0x11); ln.idle(2); ln.frame(0x5A, stop=0); ln.idle(2); ln.frame(0x22); ln.idle(1)
+    run("packed: stop bit low: flagged on that byte", ferr, [0x11, 0x5A, 0x22], errors=[1], sizes=[2, 1])
+
+    def brk(ln):
+        ln.frame(0x33); ln.idle(2); ln.low_pulse(30); ln.idle(3); ln.frame(0x44); ln.idle(1)
+    run("packed: break: one flagged 0x00, then reception resumes", brk, [0x33, 0x00, 0x44], errors=[1], sizes=[2, 1])
+
+    def glitch(ln):
+        ln.frame(0x55); ln.idle(2); ln.low_pulse(0.3); ln.idle(2); ln.frame(0x66); ln.idle(30)
+        ln.low_pulse(0.3); ln.idle(2); ln.frame(0x77); ln.idle(1)
+    run("packed: glitches are ignored, with and without bytes held", glitch, [0x55, 0x66, 0x77])
+
+    def boundary(ln):                              # the next start bit at every clock from 40 before to 40 after 9.5 idle bits (about where the timer ends)
+        for k, b in enumerate(pay):
+            ln.frame(b)
+            ln.idle(9.5 + (k - 40) / cpb)
+    run("packed: next byte arriving as the flush timer ends (81 offsets, 1 clock apart)", boundary, pay,
+        sizes_ok=lambda n: 1 in n and any(x > 1 for x in n))      # both sides of the timer were really reached
+    return out
+
+
 def report(name, ok, detail, expect="pass"):
     tag = {"pass": "PASS" if ok else "FAIL", "fail": "DETECTED" if not ok else "MISSED"}[expect]
     RESULTS.append((name, ok if expect == "pass" else not ok))
@@ -151,6 +217,13 @@ def main():
         res = cases(vvp, (m,))
         caught = any(not ok for _, ok, _ in res)
         report(f"mutant: {m}", not caught, "", expect="fail")
+    print("Phase 3: the packed receiver against the UART rules")
+    for name, ok, detail in packed_cases(vvp):
+        report(name, ok, detail)
+    print("Phase 4: planted bugs in the packed receiver must be caught")
+    for m in ("no_stop_check", "no_glitch_filter", "stop_wrong_level", "no_error_flag", "no_flush", "waith_after_flush"):
+        res = packed_cases(vvp, (m,))
+        report(f"packed mutant: {m}  ({sum(not ok for _, ok, _ in res)} checks notice it)", all(ok for _, ok, _ in res), "", expect="fail")
     bad = [n for n, ok in RESULTS if not ok]
     print(f"RESULT uart_rx_check_test: {'PASS' if not bad else 'FAIL'} ({len(RESULTS) - len(bad)}/{len(RESULTS)} cases as expected)")
     sys.exit(1 if bad else 0)

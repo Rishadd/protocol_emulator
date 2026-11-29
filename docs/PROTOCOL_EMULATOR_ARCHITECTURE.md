@@ -23,11 +23,11 @@ What exists in `src/`:
 | Logic analyser (`la_block.v`, `la_unit.v`, `LA` define, on in `src/config.json`) | **Built** (phases 1 to 3 and the VCD capture tool); in the submission layout; engine debug, sniffers and the analyser's formal proofs not built |
 | Event fabric, trace, BIST, watchdog, parity | Not built, by decision |
 | Firmware | 13 protocols as generators in `host/*_prog.py` (UART, SPI, I2C, CAN, JTAG, Modbus, 1-Wire, SWD, PS/2, USB, WS2812, ...) |
-| Verification | unit testbenches, differential test against `isa_model.py`, protocol suites, chip-level suites, mutation tests, nine formal proofs. Last all-pass full regression 2026-10-30 (70 suites, `results/regression_2026-10-30/`); the code has changed since and `regress.py` now has 72 suites |
+| Verification | unit testbenches, differential test against `isa_model.py`, protocol suites, chip-level suites, mutation tests, nine formal proofs. Full run at 40 MHz on 2026-11-29: 71 of 72 suites, affected tests rerun after the fix (`results/regression_summary.md`) |
 | Physical design | IHP CMOS5L via LibreLane on an 8x4 die. Submission: logic analyser in, 40 MHz (`src/config.json` and `info.yaml`, the same on `main` and `submit/8x4-la-40mhz`) |
 | FPGA | **the whole chip runs on a DE0-Nano at 40 MHz** (`quartus/chip_pico`, 2026-11-28, Raspberry Pi Pico host): transmit tests judged on SignalTap for UART, Modbus, WS2812, SPI master, JTAG, SWD, I2C master and SMBus; every chip feature PC-checked. No external protocol device yet; 1-Wire, PS/2, CAN timing, 10BASE-T and USB open |
 
-Next: transmit stages 3 and 4 on the FPGA, a clean full regression, RTL freeze 2026-12-13, final flows ([TODO.md](TODO.md)).
+Next: transmit stages 3 and 4 on the FPGA, RTL freeze 2026-12-13, final flows ([TODO.md](TODO.md)).
 
 Design principle that held throughout: **no protocol-specific hardware**. Framing, clocking and open-drain behaviour are firmware idioms (`SETH`/`SETLO`/`DIRO`/`DIRI`);
 the only protocol-flavoured units are the generic CRC unit and the USB line coder.

@@ -135,7 +135,7 @@ Not built (DEBUG_LA_PLAN.md phases 4 to 6): engine halt / single-step / breakpoi
 6. **Formal proofs** (`formal/*.sby`, nine, run by `formal/run_formal_linux.sh`, not by `regress.py`): FIFO, engine, management, pin manager, shared-memory windows, REGION gating, delay counter, loop counter, program counter.
 7. **Layout checks**: LibreLane flow, DRC, LVS, antenna, timing in three corners, Tiny Tapeout precheck.
 
-`regress.py` has 72 suites in phases A to F. The last run in which every suite passed is from 2026-10-30 (70 suites then); the code has changed since.
+`regress.py` has 72 suites in phases A to F; set `PROTO_FCLK=40e6` for the chip clock. Last results: [../results/regression_summary.md](../results/regression_summary.md).
 
 ## 10. The chip on the DE0-Nano (runs since 2026-11-28)
 
