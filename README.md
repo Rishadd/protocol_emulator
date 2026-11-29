@@ -21,7 +21,7 @@ The 8x4 tile die is approved, and the chip to submit is the 8x4 version with the
 **Start here:** [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md) explains the project from the PC to a pin. [docs/README.md](docs/README.md) lists the documents. The history is in [memory.md](memory.md).
 User guide (draft, with figures): [docs/USER_GUIDE.md](docs/USER_GUIDE.md) and [docs/USER_GUIDE.html](docs/USER_GUIDE.html) (built by `python3 docs/build_user_guide.py`).
 
-The repository was cleaned up on 2026-11-29: results and documents of earlier design phases and the `reproduce/` kit were removed. Committed files remain in the git history. Some older documents still mention them.
+The repository was cleaned up on 2026-11-29: results and documents of earlier design phases were removed. Committed files remain in the git history. Some older documents still mention them.
 
 ## Repository map
 

@@ -293,7 +293,7 @@ You can do steps 1 to 4 and 9 to 10 without any hardware: the simulation of the 
 
 - Python 3 (the project is tested with 3.12), with the package `pyserial` for the Pico bridge.
 - Icarus Verilog (tested with version 13) to simulate the chip, and GTKWave to view waveforms. The simulation is optional for using the real chip but is the best way to learn and to test programs before they meet hardware.
-- Optional, for people who want to repeat the verification or the chip's layout: the formal tools (SymbiYosys, Yices, Boolector) and the physical-design flow (LibreLane with the IHP PDK). Chapter 14 and the folder `reproduce/` describe them. You do **not** need these to use the chip.
+- Optional, for people who want to repeat the verification or the chip's layout: the formal tools (SymbiYosys, Yices, Boolector) and the physical-design flow (LibreLane with the IHP PDK). Chapter 14 describes them. You do **not** need these to use the chip.
 
 ### 3.3 Getting the files
 
@@ -319,7 +319,6 @@ The directories you will meet:
 | `sim/` | behavioural models of the SRAM macros | used automatically by the simulator |
 | `macro/` | the SRAM macro files used by the layout | not needed to use the chip |
 | `librelane/`, `librelane_plugin_project/` | the physical-design flow scripts | repeat the layout |
-| `reproduce/` | numbered scripts that repeat every result | repeat verification and layout |
 | `results/` | regression results and logs | read |
 | `info.yaml` | the Tiny Tapeout description of the chip | read |
 
@@ -342,7 +341,7 @@ sudo apt-get install -y git python3 python3-venv python3-pip iverilog gtkwave
 pip install --user pyserial
 ```
 
-The distribution's `iverilog` may be older than version 13 (the project is tested with 13); if a testbench does not compile, install a newer version. For the exact versions of the reference environment run `bash reproduce/01_install_tools.sh` (it installs Nix, Icarus Verilog 13, Python 3.12, GTKWave and the formal tools into a Nix profile; it takes about an hour, mostly downloads).
+The distribution's `iverilog` may be older than version 13 (the project is tested with 13); if a testbench does not compile, install a newer version.
 
 **Check the tools** (any system):
 
@@ -2568,7 +2567,6 @@ Run all commands from the repository root. Set `PROTO_FCLK=40e6` first (3.6).
 | `host/usb_device_host.py`, `host/usb_host.py` | the software of the USB device; a USB host model | 9.11 |
 | `host/eth10.py` | 10BASE-T reference (frame, FCS, Manchester) | 9.14 |
 | `formal/run_formal_linux.sh`, `formal/formal_mutants.py` | formal proofs and their planted bugs | 14.3 |
-| `reproduce/01_install_tools.sh` ... `07_docs.sh` | numbered scripts that install the reference environment and repeat tests, proofs and layout | full reproduction |
 
 ## Appendix F. Glossary
 
