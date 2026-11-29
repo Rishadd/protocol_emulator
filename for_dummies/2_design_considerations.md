@@ -1,5 +1,7 @@
 # 2. Design considerations: why the chip looks the way it does
 
+> **Old branches:** all branches named in this document except `main` were deleted on 2026-11-29. Their names are kept here as history.
+
 > Updated 29 November 2026. The chip described is the current one on `main` and `submit/8x4-la-40mhz`. Speeds quoted for individual layout runs are from the runs of October.
 
 ## The goals behind every choice

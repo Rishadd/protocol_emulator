@@ -1,5 +1,7 @@
 # 4. Physical design: turning code into a chip layout, and how close we get
 
+> **Old branches:** all branches named in this document except `main` were deleted on 2026-11-29. Their names are kept here as history.
+
 > Updated 29 November 2026. The layout runs described here are those of **October 2026**, made while the design was being worked out. Their result files were removed from the repository
 > on 29 November (the committed ones are in the git history); the numbers are as recorded then. The submission is now `submit/8x4-la-40mhz` (with the logic analyser, 40 MHz).
 > Nothing has been measured on a real chip.

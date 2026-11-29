@@ -68,5 +68,6 @@ Physical flow: `bash librelane/flow_variant_linux.sh <tag> <variant>`, then `bas
 
 ## Branches
 
-`main` is the working state and the version to submit: chip RTL with the 40 MHz layout settings, host software, tests and the FPGA bring-up. `submit/8x4-la-40mhz` and `submit/bench-merge` are the branches it was assembled from (superseded). `submit/sh10-50mhz` (no logic analyser),
-`submit/8la-43mhz` and `submit/6x4-nola-40mhz` (not pursued) are earlier candidates. `shared/on-v2`, `check/shared-sh8`, `exp/fetch-stage`, `two-tier` and `ci/*` are older working or experiment branches.
+`main` is the working state and the version to submit: chip RTL with the 40 MHz layout settings, host software, tests and the FPGA bring-up.
+`submit/bench-merge` has the same build settings and has passed the GitHub layout, precheck and gate-level test; it stays until `main` has passed them too.
+The older experiment and candidate branches were deleted on 2026-11-29. Documents that name them describe the history.

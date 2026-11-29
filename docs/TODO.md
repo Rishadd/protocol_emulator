@@ -22,6 +22,7 @@ Chip to submit (decided 2026-11-12): **8x4 with the logic analyser at 40 MHz** (
 
 ## Submission and physical design
 - [x] 2026-11-29: GitHub `gds` with the submission settings passed on `submit/bench-merge` e3d4353 (layout, precheck, gate-level test). On `submit/8x4-la-40mhz` 6db1272 those three passed too; only the web viewer step failed
+- [ ] After `main` passes on GitHub: delete the branch `submit/bench-merge`
 - [ ] Push `main` and read its GitHub results; save the layout files (GDS, reports) of the final run
 - [ ] Judge the max-slew / max-cap violations seen in the layout runs
 - [x] 2026-11-29: `info.yaml` and `src/config.json` on `main` are now the submission settings (40 MHz, logic analyser); the `.v` sources differ from the branch in comments only

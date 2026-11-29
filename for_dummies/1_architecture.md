@@ -1,5 +1,7 @@
 # 1. The architecture of the Protocol Emulator chip, explained simply
 
+> **Old branches:** all branches named in this document except `main` were deleted on 2026-11-29. Their names are kept here as history.
+
 > Updated 29 November 2026. The chip described here is the one on `main`, which has the same chip Verilog as the submission branch `submit/8x4-la-40mhz`. The branch map at the end says
 > what each branch contains.
 

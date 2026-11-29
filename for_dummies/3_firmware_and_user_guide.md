@@ -1,5 +1,7 @@
 # 3. Firmware: how it works, what is left, and a quick user guide
 
+> **Old branches:** all branches named in this document except `main` were deleted on 2026-11-29. Their names are kept here as history.
+
 > Updated 29 November 2026. Everything below is on `main`.
 
 ## What "firmware" means here
