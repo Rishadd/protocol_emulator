@@ -391,19 +391,30 @@ The variable lasts for the terminal session. With it set, the testbenches use a 
 
 ### 3.7 Wiring the host
 
-Only four wires carry the management link, plus ground. With the Pico bridge (`host/pico_bridge.py`):
+Only four wires carry the management link, plus one ground wire. The bench described here is the one used on 28 November 2026: a Raspberry Pi Pico 2 W running the Pico bridge (`host/pico_bridge.py`) on one side, and the DE0-Nano FPGA board carrying the whole chip on the other.
 
-| Pico pin | Chip pad | Purpose |
-|---|---|---|
-| GP18 (SCK) | `ui_in[0]` | management SCLK |
-| GP19 (MOSI) | `ui_in[1]` | management MOSI |
-| GP16 (MISO) | `uo_out[0]` | management MISO |
-| GP17 | `ui_in[2]` | management CS_N |
-| GND | GND | common ground |
+![Raspberry Pi Pico wired to the DE0-Nano: four management wires and ground.](images/fig_pico_wiring.svg)
 
-Keep the wires short (a few centimetres, or twisted with a ground wire for longer runs). The link is sampled by the chip's own clock and has no clock tree, so each SCLK phase must last at least 8 system clocks: at 40 MHz up to 2.5 MHz. The Pico bridge uses 1 MHz, which is comfortably inside. The chip's `HOLD` pin (`ui_in[3]`) should be low or unconnected so the engines may run. Power the Pico and the chip from compatible 3.3 V supplies with a common ground.
+**The four wires and the ground, in full:**
 
-![Wiring the Pico to the chip.](images/fig_pico_wiring.svg)
+| Pico pin (physical, GPIO) | Wire colour (bench) | DE0-Nano GPIO-1 header JP2, pin (GPIO name) | FPGA pin | Chip pad | Purpose |
+|---|---|---|---|---|---|
+| 24 (GP18, SPI0 SCK) | red | 28 (GPIO_123) | PIN_N16 | `ui_in[0]` | management SCLK, Pico to chip |
+| 25 (GP19, SPI0 TX) | white | 22 (GPIO_117) | PIN_K16 | `ui_in[1]` | management MOSI, Pico to chip |
+| 21 (GP16, SPI0 RX) | purple | 24 (GPIO_119) | PIN_L15 | `uo_out[0]` | management MISO, chip to Pico |
+| 22 (GP17, chip select) | orange | 26 (GPIO_121) | PIN_P16 | `ui_in[2]` | management CS_N, Pico to chip |
+| 23 (GND) | brown | 30 (GND) | - | - | common ground |
+
+Notes on the bench:
+
+- **Header.** JP2 is the GPIO-1 header of the DE0-Nano (one of its two 40-pin expansion headers). Pin numbers are counted from the pin-1 corner shown in the board manual (Terasic DE0-Nano user manual, Figure 3-8 and Table 3-7). Odd pins are on one row, even pins on the other. JP2 pins 12 and 30 are ground. Pin 11 is 5 V and pin 29 is 3.3 V; **neither is used**, so the two boards share only the ground wire and the signal wires. The Pico is powered from its USB cable and the DE0-Nano from its own supply.
+- **Levels.** Every signal is 3.3 V logic on both boards, so no level shifter is needed. Never connect 5 V to these pins.
+- **Pull-ups.** The FPGA design enables weak internal pull-ups on `mgmt_cs_n` (the CS_N pin) and on the protocol pads. The management wires need no external resistors on this bench.
+- **Clock and reset do not come from the Pico.** The chip's 40 MHz clock is made inside the FPGA from its 50 MHz oscillator (through a PLL), and reset is the KEY0 push-button. The Pico does not drive `clk`, `rst_n`, HOLD or IRQ.
+- **Only the management link is wired.** The protocol pads of the chip (`uio[7:0]`) are on the 2x13 header, not on JP2, and were not connected to any external device for the tests of 28 November. Their FPGA pins are in the design (`quartus/chip_pico/chip_pico.qsf`); check them against the manual before wiring a device.
+- **SPI speed.** The Pico bridge runs at 1 MHz. At 40 MHz each SCLK phase is then 500 ns (20 chip clocks), well above the 8-clock minimum.
+- **Keep the wires short** (a few centimetres, or twisted with a ground wire for longer runs), and keep them away from the protocol pins.
+- **HOLD.** The chip's HOLD pin (`ui_in[3]`) must be low or unconnected so the engines may run. On this bench it is driven by the FPGA's internal test controls, not by a wire from the Pico.
 
 ### 3.8 Using another SPI master
 

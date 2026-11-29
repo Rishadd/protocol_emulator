@@ -78,31 +78,32 @@ def pin_groups(out):
 
 
 def pico_wiring(out):
-    s = Svg(920, 560, "Raspberry Pi Pico wired to the chip")
-    s.rect(40, 40, 230, 480, "green", 10)
-    s.text(155, 68, "Raspberry Pi Pico", 15, weight="bold")
-    s.rect(650, 40, 230, 480, "blue", 10)
-    s.text(765, 68, "Protocol emulator", 15, weight="bold")
-    rows = [("GP18  (pin 24)  SPI0 SCK", "ui_in[0]  SCLK", "management clock", "→"),
-            ("GP19  (pin 25)  SPI0 TX", "ui_in[1]  MOSI", "host to chip", "→"),
-            ("GP16  (pin 21)  SPI0 RX", "uo_out[0]  MISO", "chip to host", "←"),
-            ("GP17  (pin 22)  SPI0 CSn", "ui_in[2]  CS_N", "chip select", "→"),
-            ("GP21  (pin 27)  clock out", "clk", "system clock", "→"),
-            ("GP22  (pin 29)  GPIO", "rst_n", "reset, active low", "→"),
-            ("GP26  (pin 31)  GPIO", "ui_in[3]  HOLD", "optional emergency stop", "→"),
-            ("GP27  (pin 32)  GPIO in", "uo_out[1]  IRQ", "optional interrupt", "←"),
-            ("GND  (pin 23)", "GND", "common ground", "—"),
-            ("3V3  (pin 36)", "VDD (see board)", "supply, 3.3 V", "→")]
-    for i, (a, b, c, d) in enumerate(rows):
-        y = 100 + i * 42
-        s.text(52, y + 4, a, 11, "start")
-        s.text(868, y + 4, b, 11, "end", "bold")
-        if d == "←":
-            s.line(650, y, 270, y, "#2b3a4a", 1.8, arrow=True)
+    """The bench as built (2026-11-28): four management wires and ground, DE0-Nano GPIO-1 header JP2 (Terasic manual, Figure 3-8 and Table 3-7)."""
+    s = Svg(940, 450, "Raspberry Pi Pico wired to the DE0-Nano")
+    s.rect(30, 40, 230, 340, "green", 10)
+    s.text(145, 66, "Raspberry Pi Pico 2 W", 14, weight="bold")
+    s.text(145, 84, "SPI master (host bridge)", 11, fill=MUT)
+    s.rect(680, 40, 230, 340, "blue", 10)
+    s.text(795, 66, "DE0-Nano (Cyclone IV E)", 14, weight="bold")
+    s.text(795, 84, "chip on the FPGA", 11, fill=MUT)
+    s.text(470, 56, "JP2 (GPIO-1)", 12, weight="bold")
+    rows = [  # y, pico text, wire colour, JP2 pin, FPGA pin, chip signal
+        (130, "GP18  pin 24  SCK", "#c0392b", "28  GPIO_123", "PIN_N16", "ui_in[0]  SCLK"),
+        (180, "GP19  pin 25  TX (MOSI)", "#e8e8e8", "22  GPIO_117", "PIN_K16", "ui_in[1]  MOSI"),
+        (230, "GP16  pin 21  RX (MISO)", "#8e44ad", "24  GPIO_119", "PIN_L15", "uo_out[0]  MISO"),
+        (280, "GP17  pin 22  CS", "#e67e22", "26  GPIO_121", "PIN_P16", "ui_in[2]  CS_N"),
+        (330, "GND  pin 23", "#7b4a1e", "30  (GND)", "-", "ground"),
+    ]
+    for y, pico, colour, jp2, fpga, sig in rows:
+        s.text(44, y + 4, pico, 11, anchor="start")
+        if "MISO" in pico:
+            s.line(470, y, 262, y, colour, 3.0, arrow=True)
         else:
-            s.line(270, y, 650, y, "#2b3a4a", 1.8, arrow=(d == "→"))
-        s.text(460, y - 6, c, 10, fill=MUT)
-    s.text(460, 538, "All signals are 3.3 V logic. Suggested pins: check the clock-output pin against the RP2040 datasheet.", 11, fill=MUT)
+            s.line(262, y, 470, y, colour if colour != "#e8e8e8" else "#9aa3ad", 3.0, arrow=(sig != "ground"))
+        s.text(366, y - 8, jp2, 10, fill=MUT)
+        s.text(694, y + 4, fpga + "   ->   " + sig, 11, anchor="start")
+    s.text(470, 402, "Wire colours of the bench: red SCK, white MOSI, purple MISO, orange CS_N, brown GND.", 11, fill=MUT)
+    s.text(470, 422, "All signals 3.3 V. Only these five wires are used: the protocol pads and clock stay on the FPGA.", 11, fill=MUT)
     s.save(os.path.join(out, "fig_pico_wiring.svg"))
 
 
