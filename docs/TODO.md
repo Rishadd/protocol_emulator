@@ -14,6 +14,8 @@ Chip to submit (decided 2026-11-12): **8x4 with the logic analyser at 40 MHz** (
 - [x] 2026-11-28: bench and link tests; whole chip on the DE0-Nano; SignalTap stages 0, 1 and 2; slow / long transmissions; spot checks; every chip feature PC-checked
 
 ## Simulation and verification
+- [ ] Formal: build `mgmt`, `engine` and `pc_reg` with the submitted settings (`SHARED_IMEM`, `LA`), extend M2 / M3 to the new signals, free `la_done` in `pin_mgr`, state or prove the chip-top pin wiring; rerun the changed proofs and their planted bugs ([../formal/README.md](../formal/README.md))
+- [ ] Write-up: fill the outline [WRITEUP.md](WRITEUP.md); update `Challenge_general_instructions.md` to the rules page of 2026-11-09
 - [x] 2026-11-29: full run at 40 MHz, 71 of 72 suites; UART host-speed limit documented, packed receiver added, affected tests rerun ([../results/regression_summary.md](../results/regression_summary.md))
 - [ ] Packed UART receiver: not yet tried with 12-byte management frames or on the FPGA
 - [ ] `mgmt_v2_test` on the shared-memory chip: 8 checks fail because the suite loads programs the old per-engine way (HARDWARE_TEST_PLAN.md 1.5)

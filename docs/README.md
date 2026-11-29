@@ -11,6 +11,7 @@ Read in this order if you are new to the project.
 | 4 | [HOST_INTERFACE.md](HOST_INTERFACE.md) | every host-chip exchange: SPI frame, STATUS, address map, flow control |
 | 5 | [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md) | test plan from FPGA to silicon, bench wiring and the state of hardware bring-up; records in `../results/hardware/` |
 | 6 | [TODO.md](TODO.md) | open items |
+| - | [WRITEUP.md](WRITEUP.md) | the challenge submission write-up (outline) |
 | 7 | [USER_GUIDE.md](USER_GUIDE.md) | user guide draft (HTML: [USER_GUIDE.html](USER_GUIDE.html)) |
 
 ## Design and specifications
