@@ -1,7 +1,7 @@
 # To-do (updated 2026-11-29)
 
 Dates (own targets): RTL freeze **2026-12-13**, chip ready **2026-12-30**, challenge deadline **2027-01-18**.
-Chip to submit (decided 2026-11-12): **8x4 with the logic analyser at 40 MHz, branch `submit/8x4-la-40mhz`**. The 8x4 die was approved on 2026-11-11; 6x4 is not pursued.
+Chip to submit (decided 2026-11-12): **8x4 with the logic analyser at 40 MHz** (`main` since 2026-11-29). The 8x4 die was approved on 2026-11-11; 6x4 is not pursued.
 
 ## Hardware (state: [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md))
 - [ ] Find the cause of the damaged frames seen in the first chip runs (section 1.3)
@@ -21,7 +21,8 @@ Chip to submit (decided 2026-11-12): **8x4 with the logic analyser at 40 MHz, br
 - [ ] MISC trig_en is connected to nothing in the RTL: decide what to do
 
 ## Submission and physical design
-- [ ] Read the GitHub `gds` results (layout, precheck, gate-level test) for `main` and `submit/8x4-la-40mhz` (pushed 2026-11-29). The branch has a hold-margin fix after an earlier hold failure on GitHub
+- [x] 2026-11-29: GitHub `gds` with the submission settings passed on `submit/bench-merge` e3d4353 (layout, precheck, gate-level test). On `submit/8x4-la-40mhz` 6db1272 those three passed too; only the web viewer step failed
+- [ ] Push `main` and read its GitHub results; save the layout files (GDS, reports) of the final run
 - [ ] Judge the max-slew / max-cap violations seen in the layout runs
 - [x] 2026-11-29: `info.yaml` and `src/config.json` on `main` are now the submission settings (40 MHz, logic analyser); the `.v` sources differ from the branch in comments only
 

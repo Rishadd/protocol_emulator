@@ -7,10 +7,10 @@ Status words: **met**, **partly**, **not yet**. Nothing has been measured on sil
 
 | Rule | Status | Where we stand |
 |---|---|---|
-| IHP 130 nm CMOS5L through Tiny Tapeout, RTL to GDS from the CMOS5L Verilog template | **met** | template layout (`info.yaml`, `src/config.json`, `test/`, `.github/`). On GitHub, the `gds` workflow of `main` commit e42f538 passed its gds, precheck, gl_test and viewer jobs. The runs for the 2026-11-29 pushes (`main` and `submit/8x4-la-40mhz`) were still running when this was written |
+| IHP 130 nm CMOS5L through Tiny Tapeout, RTL to GDS from the CMOS5L Verilog template | **met** | template layout (`info.yaml`, `src/config.json`, `test/`, `.github/`). On GitHub, the `gds` workflow of `main` commit e42f538 passed its gds, precheck, gl_test and viewer jobs. With the submission settings (40 MHz, logic analyser), `submit/bench-merge` commit e3d4353 passed gds, precheck, gl_test and viewer on 2026-11-29. `main` now has the same settings and build inputs (its chip sources differ from that commit in comments only) but has not run on GitHub yet |
 | Tile size | **met** | 8x4 (approved 2026-11-11), set in `info.yaml` |
 | SRAM may be used for instruction memory | **met** | one shared IHP 2-port 512x32 macro, and a second one as the logic-analyser buffer |
-| Run synthesis early, then place and route and check timing | **met** | done repeatedly. The submission recipe (`submit/8x4-la-40mhz`) targets 40 MHz |
+| Run synthesis early, then place and route and check timing | **met** | done repeatedly. The submission recipe (`src/config.json`) targets 40 MHz |
 | Open source | **met** | Apache-2.0 `LICENSE`; the GitHub repository is public |
 | Deadline 2027-01-18 | on track | the project's own targets: RTL freeze 2026-12-13, chip ready 2026-12-30 |
 

@@ -6,7 +6,7 @@ WS2812, PS/2 and SWD are firmware, not RTL.
 
 ## Status (2026-11-29)
 
-The 8x4 tile die is approved, and the chip to submit is the 8x4 version with the logic analyser at 40 MHz (branch `submit/8x4-la-40mhz`, decided 2026-11-12). The whole chip runs on an FPGA board.
+The 8x4 tile die is approved, and the chip to submit is the 8x4 version with the logic analyser at 40 MHz (decided 2026-11-12; `main` is the version to submit). The whole chip runs on an FPGA board.
 `main` carries the same `info.yaml` and `src/config.json` as that branch (40 MHz, analyser in).
 
 | | |
@@ -68,5 +68,5 @@ Physical flow: `bash librelane/flow_variant_linux.sh <tag> <variant>`, then `bas
 
 ## Branches
 
-`main` is the working state: chip RTL, host software, tests and the FPGA bring-up. `submit/8x4-la-40mhz` is the submission candidate. `submit/sh10-50mhz` (no logic analyser),
+`main` is the working state and the version to submit: chip RTL with the 40 MHz layout settings, host software, tests and the FPGA bring-up. `submit/8x4-la-40mhz` and `submit/bench-merge` are the branches it was assembled from (superseded). `submit/sh10-50mhz` (no logic analyser),
 `submit/8la-43mhz` and `submit/6x4-nola-40mhz` (not pursued) are earlier candidates. `shared/on-v2`, `check/shared-sh8`, `exp/fetch-stage`, `two-tier` and `ci/*` are older working or experiment branches.

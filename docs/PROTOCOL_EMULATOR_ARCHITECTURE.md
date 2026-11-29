@@ -5,7 +5,7 @@ Architecture v1.0 | proposal 2026-09-26, status updated 2026-11-29 | Status: **b
 ## 0. Implementation status (2026-11-29)
 
 > **Decisions.** 2026-11-11: the 8x4 template has been approved and is the die size; the 6x4 variant is not pursued. 2026-11-12: the chip to submit is the version with the logic
-> analyser at **40 MHz** (branch `submit/8x4-la-40mhz`).
+> analyser at **40 MHz** (the settings on `main`).
 
 > **How to read this document.** §0 to §4 and the §3 diagram describe what is built. **§5 to §14 are the original design proposal (2026-09/10)** kept for the reasoning;
 > where they disagree with the source, the source wins. For how the code works read [CODE_GUIDE.md](CODE_GUIDE.md); for hardware results [HARDWARE_TEST_PLAN.md](HARDWARE_TEST_PLAN.md);
@@ -24,7 +24,7 @@ What exists in `src/`:
 | Event fabric, trace, BIST, watchdog, parity | Not built, by decision |
 | Firmware | 13 protocols as generators in `host/*_prog.py` (UART, SPI, I2C, CAN, JTAG, Modbus, 1-Wire, SWD, PS/2, USB, WS2812, ...) |
 | Verification | unit testbenches, differential test against `isa_model.py`, protocol suites, chip-level suites, mutation tests, nine formal proofs. Full run at 40 MHz on 2026-11-29: 71 of 72 suites, affected tests rerun after the fix (`results/regression_summary.md`) |
-| Physical design | IHP CMOS5L via LibreLane on an 8x4 die. Submission: logic analyser in, 40 MHz (`src/config.json` and `info.yaml`, the same on `main` and `submit/8x4-la-40mhz`) |
+| Physical design | IHP CMOS5L via LibreLane on an 8x4 die. Submission: logic analyser in, 40 MHz (`src/config.json` and `info.yaml`, on `main`) |
 | FPGA | **the whole chip runs on a DE0-Nano at 40 MHz** (`quartus/chip_pico`, 2026-11-28, Raspberry Pi Pico host): transmit tests judged on SignalTap for UART, Modbus, WS2812, SPI master, JTAG, SWD, I2C master and SMBus; every chip feature PC-checked. No external protocol device yet; 1-Wire, PS/2, CAN timing, 10BASE-T and USB open |
 
 Next: transmit stages 3 and 4 on the FPGA, RTL freeze 2026-12-13, final flows ([TODO.md](TODO.md)).

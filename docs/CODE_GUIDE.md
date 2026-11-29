@@ -36,7 +36,7 @@ Pin map (also in the file header): `ui_in[0]` SCLK, `ui_in[1]` MOSI, `ui_in[2]` 
 `ui_in[4]` trigger in, `ui_in[7:5]` debug view select, `uo_out[1]` IRQ. Logical pin *i* of an engine is `uio[i]` until `pin_mgr` is told otherwise.
 
 Compile-time switches: `SHARED_IMEM` (shared memory; the chip build), `LA` (logic analyser), `SYNTHESIS` (hide simulation helpers), `FORMAL` (extra ports for proofs).
-`src/config.json` on `main` defines `SHARED_IMEM`; the submission branch `submit/8x4-la-40mhz` and the FPGA build (`quartus/chip_pico`) define `SHARED_IMEM` and `LA`.
+`src/config.json` and the FPGA build (`quartus/chip_pico`) define `SHARED_IMEM` and `LA`.
 Without `SHARED_IMEM` each engine owns a private 256-word memory (`instr_mem.v`); this older variant is kept because the unit testbenches and protocol suites A-D use it.
 
 ## 3. One engine: `src/engine_top.v`

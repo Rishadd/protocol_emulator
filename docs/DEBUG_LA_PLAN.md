@@ -1,7 +1,7 @@
 # Logic analyser, protocol sniffer and engine debug: implementation and verification plan
 
-Status (2026-11-29): **the logic analyser is built** (phases 1 to 3 and the host tool `host/la_capture.py`, which writes a VCD file). It is built in with `-DLA`, and the submission branch
-`submit/8x4-la-40mhz` includes it in the layout; the layout settings on `main` do not. On the DE0-Nano (2026-11-28) it was tested through the management link, and its captures showed the same
+Status (2026-11-29): **the logic analyser is built** (phases 1 to 3 and the host tool `host/la_capture.py`, which writes a VCD file). It is built in with `-DLA`, and the layout settings
+(`src/config.json`) include it. On the DE0-Nano (2026-11-28) it was tested through the management link, and its captures showed the same
 changes at the same clock distances as SignalTap. **Not built:** engine debug (phase 4), protocol sniffers (phase 5), and the formal proofs and chip-level mutants of phase 6.
 The sections below are the plan as written on 2026-10-20. Where it differs from what was built: the buffer is a **second 2P 512x32 macro** (port A, words 0..255), not the 1P macro of D2;
 the register map is in the header of `src/la_block.v`. The design builds on the shared instruction memory ([SHARED_IMEM_PLAN.md](SHARED_IMEM_PLAN.md)) and the pin manager (`src/pin_mgr.v`).
