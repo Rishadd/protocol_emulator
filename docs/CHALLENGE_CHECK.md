@@ -7,7 +7,7 @@ Status words: **met**, **partly**, **not yet**. Nothing has been measured on sil
 
 | Rule | Status | Where we stand |
 |---|---|---|
-| IHP 130 nm CMOS5L through Tiny Tapeout, RTL to GDS from the CMOS5L Verilog template | **met** | template layout (`info.yaml`, `src/config.json`, `test/`, `.github/`). On GitHub, the `gds` workflow of `main` commit e42f538 passed its gds, precheck, gl_test and viewer jobs. With the submission settings (40 MHz, logic analyser), `submit/bench-merge` commit e3d4353 passed gds, precheck, gl_test and viewer on 2026-11-29. `main` now has the same settings and build inputs (its chip sources differ from that commit in comments only) but has not run on GitHub yet |
+| IHP 130 nm CMOS5L through Tiny Tapeout, RTL to GDS from the CMOS5L Verilog template | **met** | template layout (`info.yaml`, `src/config.json`, `test/`, `.github/`). On GitHub, the `gds` workflow of `main` commit 9213df3 passed its gds, precheck, gl_test and viewer jobs (the viewer on a second attempt, 2026-11-30) |
 | Tile size | **met** | 8x4 (approved 2026-11-11), set in `info.yaml` |
 | SRAM may be used for instruction memory | **met** | one shared IHP 2-port 512x32 macro, and a second one as the logic-analyser buffer |
 | Run synthesis early, then place and route and check timing | **met** | done repeatedly. The submission recipe (`src/config.json`) targets 40 MHz |

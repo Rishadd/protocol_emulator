@@ -18,6 +18,8 @@ The 8x4 tile die is approved, and the chip to submit is the 8x4 version with the
 | Formal | Nine SymbiYosys proofs on the submitted build's settings and a check of the chip-top wiring. Together: a protocol pad is driven only for a running engine that owns it, as set up by complete SPI frames, and an open-drain pad is never driven high. Limits and what is not proved: [formal/README.md](formal/README.md) |
 | Open | transmit tests stages 3 and 4 (1-Wire, PS/2, CAN timing, 10BASE-T), USB device on the board, the cause of occasional damaged frames in the first board runs, silicon. List: [docs/TODO.md](docs/TODO.md) |
 
+**Submission write-up:** [docs/WRITEUP.md](docs/WRITEUP.md).
+
 **Start here:** [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md) explains the project from the PC to a pin. [docs/README.md](docs/README.md) lists the documents. The history is in [memory.md](memory.md).
 User guide (draft, with figures): [docs/USER_GUIDE.md](docs/USER_GUIDE.md) and [docs/USER_GUIDE.html](docs/USER_GUIDE.html) (built by `python3 docs/build_user_guide.py`).
 
@@ -69,5 +71,5 @@ Physical flow: `bash librelane/flow_variant_linux.sh <tag> <variant>`, then `bas
 ## Branches
 
 `main` is the working state and the version to submit: chip RTL with the 40 MHz layout settings, host software, tests and the FPGA bring-up.
-`submit/bench-merge` has the same build settings and has passed the GitHub layout, precheck and gate-level test; it stays until `main` has passed them too.
-The older experiment and candidate branches were deleted on 2026-11-29. Documents that name them describe the history.
+`main` commit `9213df3` passed the GitHub layout, precheck and gate-level test. The experiment and candidate branches were deleted on 2026-11-29 and
+2026-11-30. Documents that name them describe the history.
